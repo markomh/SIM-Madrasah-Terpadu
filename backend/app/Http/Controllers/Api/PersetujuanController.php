@@ -414,7 +414,8 @@ class PersetujuanController extends Controller
             return response()->json(['message' => 'Mutasi sudah diproses sebelumnya.'], 422);
         }
 
-        $idPenandatangan = $request->input('id_penandatangan', auth()->user()->id_pegawai);
+        // Penandatangan selalu Kepala Madrasah yang login; nilai dari request diabaikan.
+        $idPenandatangan = auth()->user()->id_pegawai;
 
         return DB::transaction(function () use ($mutasi, $idPenandatangan) {
             $siswa = $mutasi->siswa;

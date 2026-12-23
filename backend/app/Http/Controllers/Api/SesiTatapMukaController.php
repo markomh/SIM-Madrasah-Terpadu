@@ -8,6 +8,7 @@ use App\Models\SesiTatapMuka;
 use App\Services\SesiTatapMukaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 use App\Services\PegawaiAccessService;
 
@@ -55,7 +56,10 @@ class SesiTatapMukaController extends Controller
         $request->validate([
             'id_jadwal'             => 'required|exists:jadwal_pelajaran,id_jadwal',
             'tanggal'               => 'required|date',
-            'id_pegawai_pelaksana'  => 'required|exists:pegawai,id_pegawai',
+            'id_pegawai_pelaksana'  => [
+                'nullable',
+                Rule::exists('pegawai', 'id_pegawai')->where('id_madrasah', $user->id_madrasah),
+            ],
             'absensi_siswa'         => 'required|array|min:1',
             'absensi_siswa.*.id_siswa' => 'required|exists:siswa,id_siswa',
             'absensi_siswa.*.status'   => 'required|in:Hadir,Sakit,Izin,Alpa',
@@ -64,10 +68,15 @@ class SesiTatapMukaController extends Controller
 
         $jadwal = JadwalPelajaran::findOrFail($request->id_jadwal);
 
+        // Guru Pelaksana diambil dari akun login; hanya Admin Madrasah yang boleh memilih (SRS Bab 10 poin 30).
+        $idPelaksana = $this->accessService->isAdminMadrasah($user)
+            ? ($request->input('id_pegawai_pelaksana') ?? $user->id_pegawai)
+            : $user->id_pegawai;
+
         $sesi = $this->sesiService->catatPresensi(
             jadwal: $jadwal,
             tanggal: $request->tanggal,
-            idPegawaiPelaksana: $request->id_pegawai_pelaksana,
+            idPegawaiPelaksana: $idPelaksana,
             absensiSiswa: $request->absensi_siswa,
             jurnalMateri: $request->jurnal_materi
         );
