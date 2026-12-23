@@ -8,6 +8,8 @@ Urutan acuan:
 2. `doc/FRONTEND.md` — frontend architecture, UI, contracts, access
 3. `doc/backend.md` — backend/API/DB contract
 
+Pendamping (lihat "Glosarium & ADR"): `CONTEXT.md` untuk arti istilah, `docs/adr/` untuk alasan keputusan.
+
 Jangan membuat aturan domain baru jika belum ada di dokumen acuan.
 
 Jika terjadi konflik antar dokumen: **STOP dan laporkan `CONTRACT GAP`**. Jangan menebak.
@@ -35,6 +37,8 @@ are DERIVED ARTIFACTS or EVIDENCE.
 
 They MUST NOT be treated as an additional source of truth and MUST NOT override, redefine, or create business, access, UI, API, database, or workflow contracts.
 
+`CONTEXT.md` and `docs/adr/` are NOT derived artifacts. They are companion documents with the limited authority described below.
+
 If a derived artifact conflicts with an SSoT document:
 
 `DERIVED ARTIFACT DRIFT`
@@ -49,11 +53,16 @@ STOP implementation and report the conflict.
 
 The AI MUST NOT decide which SSoT is correct unless an explicit business or architecture decision has been provided by the project owner.
 
-### Synchronized Decision Logging
+### Glosarium & ADR
 
-Setiap keputusan arsitektural, penyesuaian tipe data, atau deviasi resmi wajib dicatat secara simultan pada `doc/FRONTEND.md` (Bab 9), `doc/backend.md` (Bab 8 & 12).
+* `CONTEXT.md` adalah acuan arti istilah domain. Isinya hanya glosarium, tanpa aturan atau detail implementasi. Buat atau perbarui begitu sebuah istilah disepakati.
+* `docs/adr/NNNN-slug.md` mencatat keputusan project owner beserta alasannya. Buat ADR hanya bila keputusan sulit dibalik, mengejutkan tanpa konteks, dan hasil trade-off nyata.
+* Aturan yang berlaku tetap berada di SRS, `FRONTEND.md`, dan `backend.md`.
+* ADR berstatus `accepted` yang belum tertulis di ketiga dokumen itu adalah `CONTRACT GAP` yang sudah diputuskan: perbarui SSoT sesuai ADR, baru implementasi. Skill yang menulis `CONTEXT.md` atau ADR tidak memerlukan izin tambahan.
 
+### Decision Logging
 
+Alasan keputusan dicatat di ADR. Bila keputusan mengubah kontrak UI atau backend, tambahkan satu baris rujukan ke ADR tersebut di `doc/FRONTEND.md` (Bab 9) atau `doc/backend.md` (Bab 8 & 12) yang terdampak, tanpa menyalin alasannya.
 
 ---
 

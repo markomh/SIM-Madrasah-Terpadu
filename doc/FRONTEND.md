@@ -212,7 +212,7 @@ export type JenisMutasi = "Masuk" | "Keluar";
 
 export type RiwayatMutasi = {
   id_mutasi: string;
-  id_siswa: string;
+  id_siswa: string | null; // null: mutasi masuk yang belum disetujui
   jenis_mutasi: JenisMutasi;
   sekolah_asal: string | null;
   sekolah_tujuan: string | null;
@@ -224,6 +224,8 @@ export type RiwayatMutasi = {
   disetujui_oleh: string | null;
   tanggal_persetujuan: string | null;
   id_tahun: string;
+  siswa?: { id_siswa: string; nama_lengkap: string; nisn: string } | null;
+  calon?: { nama_lengkap: string; nisn: string | null; id_rombel_tujuan: string } | null;
 };
 
 // types/pegawai.ts
@@ -566,7 +568,7 @@ Tahap 1 **tetap demo satu madrasah** — store diisi **tepat satu baris** `Madra
 2. **Modul Referensi & Kesiswaan Dasar:** halaman Tingkat Pendidikan, Rombel, Daftar Siswa, Detail/Edit/Tambah Siswa — termasuk validasi NIK/NISN di sisi klien.
 3. **Modul Keanggotaan Rombel:** Wizard Kenaikan Kelas Massal (Pemetaan Kenaikan), Form Pindah Rombel (sesama tingkat = langsung berlaku; lintas tingkat = masuk status "Menunggu Persetujuan").
 4. **Modul Persetujuan:** halaman `/persetujuan` (Kepala Madrasah) menampilkan seluruh pengajuan lintas modul (pindah rombel lintas tingkat, mutasi) dengan aksi Setujui/Tolak + alasan, memakai badge warna Bab 3.
-5. **Modul Mutasi:** Form Mutasi Masuk/Keluar dengan alur pengajuan-persetujuan yang sama.
+5. **Modul Mutasi:** Form Mutasi Masuk/Keluar dengan alur pengajuan-persetujuan yang sama. Nama pada daftar, persetujuan, dan linimasa diambil dari `siswa ?? calon` pada response mutasi, bukan dicari di daftar siswa. Calon dari mutasi masuk tidak muncul di Data Siswa sebelum disetujui. Tombol SKP hanya untuk mutasi keluar.
 6. **Modul Guru, Jadwal, Persuratan:** sesuai Bab 4 SRS induk bagian B & C.
 7. **Modul Kehadiran Guru & JTM:** halaman Input Presensi per Sesi Tatap Muka (guru pengganti terdeteksi otomatis, tidak ada form penunjukan formal), halaman Catat Izin Guru (khusus akun Admin/Kepala Madrasah — pastikan UI tidak menyediakan akses ini untuk peran Guru Mapel/Wali Kelas), dan Rekap Kedisiplinan/JTM dengan badge status memakai token warna Bab 3.
 8. **Modul Wawasan (AI):** dashboard prediksi siswa berisiko dan rekomendasi jadwal — **seluruhnya data mock statis**, ditandai jelas dengan token `--color-ai` dan label "Hasil AI — perlu verifikasi" (lihat SRS induk Bab 5).
@@ -630,6 +632,7 @@ Sebelum agen melanjutkan ke modul berikutnya, pastikan:
 | 2026-08-13 | Arsitektur / Multi-Tenant | Formalisasi tipe `Madrasah` (`src/types/madrasah.ts`), `MataPelajaran` (`src/types/mata-pelajaran.ts`), serta penambahan field `id_madrasah` di seluruh entitas akar tenant (`Siswa`, `Pegawai`, `Rombel`, `TahunAjaran`, `MataPelajaran`, `Ekstrakurikuler`, `CatatanBk`) dan seed `store.ts` (`id_madrasah: "md_1"`). Implementasi `madrasah.service.ts`/`.mock.ts`/`.api.ts` dan penampilan nama madrasah di header `<AppShell>`. | Mematuhi SRS Bab 9P dan FRONTEND.md Bab 6.2 untuk keselarasan kontrak Multi-Tenant Tahap 2, dengan menjaga Tahap 1 tetap sebagai demo 1 madrasah standalone. |
 | 2026-08-17 | Audit Enterprise & Rekonsiliasi Kontrak | Audit Enterprise ([task_17.md](file:///d:/titip%20video%20hp%20Vivo/APLIKASI/Sim%20Madrasah/SIM-Madrasah-Terpadu/doc/task_17.md)): Menambahkan rute API backend rumpang (`GET/PUT /pengaturan`, `GET /jadwal/konflik`, `DELETE /ekstrakurikuler/{id}/anggota/{id_anggota}`), penyelarasan token design system FE (`primary`, `border`, `muted`), refactoring komponen UI primitif `<Button>`, dan pembakuan `StatusSurat` type safety. | Menghilangkan gap rute 404 pada mode `USE_MOCK=false`, menjamin 100% konsistensi visual design system, serta memperketat type safety. |
 | 2026-08-31 | SSoT Consolidation | Otorisasi baru (ProfilMadrasahPolicy & TemplateSuratPolicy), default USE_MOCK aman, dekomposisi remaining-api.ts, dan audit endpoint mismatch (/pindah-rombel/massal di FE tidak ada di BE, /jadwal/konflik di BE tidak dipakai di FE). | Mematuhi instruksi task_23_KONSOLIDASI.md untuk menutup celah otorisasi, penertiban SSoT, dan audit rute. |
+| 2026-12-23 | Kesiswaan / Mutasi | Tipe `RiwayatMutasi` dan sumber nama disesuaikan dengan ADR 0002. | `docs/adr/0002-pengajuan-mutasi-masuk-terpisah-dari-siswa.md` |
 
 ---
 

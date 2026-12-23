@@ -9,7 +9,7 @@ import { apiClient } from "./api-client";
 
 const RiwayatMutasiSchema = z.object({
   id_mutasi: z.string().uuid(),
-  id_siswa: z.string().uuid(),
+  id_siswa: z.string().uuid().nullable(),
   jenis_mutasi: z.enum(["Masuk", "Keluar"]),
   sekolah_asal: z.string().nullable(),
   sekolah_tujuan: z.string().nullable(),
@@ -31,7 +31,15 @@ const RiwayatMutasiSchema = z.object({
     .object({
       id_siswa: z.string(),
       nama_lengkap: z.string(),
-      nisn: z.string(),
+      nisn: z.string().nullable().transform((v) => v ?? "-"),
+    })
+    .nullable()
+    .optional(),
+  calon: z
+    .object({
+      nama_lengkap: z.string(),
+      nisn: z.string().nullable(),
+      id_rombel_tujuan: z.string(),
     })
     .nullable()
     .optional(),

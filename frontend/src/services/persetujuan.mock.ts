@@ -113,7 +113,7 @@ export const persetujuanMock: PersetujuanService = {
         const rombelTujuan = store.pendingMutasiRombel[id_mutasi] ?? "rb_7a";
         store.anggotaRombel.push({
           id_anggota: createId("ar"),
-          id_siswa: mutasi.id_siswa,
+          id_siswa: mutasi.id_siswa!, // mock masih membuat siswa saat pengajuan
           id_rombel: rombelTujuan,
           tanggal_mulai: tgl,
           tanggal_selesai: null,

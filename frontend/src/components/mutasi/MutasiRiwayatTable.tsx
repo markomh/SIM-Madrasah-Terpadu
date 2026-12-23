@@ -91,10 +91,10 @@ export function MutasiRiwayatTable({
             key: "siswa",
             header: "Identitas Siswa",
             render: (m) => {
-              const s = siswaMap.get(m.id_siswa);
+              const s = siswaMap.get(m.id_siswa ?? "") ?? m.siswa ?? m.calon;
               return (
                 <div className="flex flex-col text-xs">
-                  <span className="font-bold text-ink">{s?.nama_lengkap ?? m.id_siswa}</span>
+                  <span className="font-bold text-ink">{s?.nama_lengkap ?? "Siswa"}</span>
                   <span className="text-[10px] text-muted">NISN: {s?.nisn ?? "-"}</span>
                 </div>
               );
@@ -131,7 +131,7 @@ export function MutasiRiwayatTable({
             key: "status",
             header: "Status / Aksi",
             render: (m) => {
-              const s = siswaMap.get(m.id_siswa);
+              const s = siswaMap.get(m.id_siswa ?? "") ?? m.siswa ?? m.calon;
               return (
                 <div className="flex flex-col gap-1 items-start">
                   <StatusBadge status={m.status_persetujuan} />

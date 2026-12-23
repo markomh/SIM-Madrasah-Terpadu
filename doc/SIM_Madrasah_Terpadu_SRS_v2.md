@@ -233,15 +233,13 @@ Mengadaptasi pola dashboard EMIS GTK/EMIS 4.0 namun disederhanakan: Header, Side
 - **Field alamat yang sama berlaku juga untuk `pegawai`** (lihat Bab 9B) — konsisten satu standar wilayah untuk seluruh entitas yang punya alamat.
 
 ### B. Entitas Guru & Tendik (Tabel: `pegawai`) *(diperbaiki — lihat penjelasan penting di bawah)*
+
+> **ADR 0001:** `pegawai` adalah penugasan satu **Orang** di satu madrasah. `nik`, `nip`, `npk`, `nama_lengkap_gelar`, `alamat_detail`, `id_desa`, dan akun login berada di `orang` (Bab 9Q), bukan di `pegawai`; `pegawai` merujuknya lewat `id_orang` (FK, wajib; unik per `id_madrasah`). Sertifikasi berada di Orang (Bab 9S); status kepegawaian dan Satminkal berada di Hubungan Kepegawaian (Bab 9T).
 - `id_pegawai` (PK)
+- `id_orang` (FK ke `orang`, Bab 9Q)
 - `id_madrasah` (FK ke `madrasah`, Bab 9P — **wajib**; satu pegawai = satu madrasah per akun, lihat catatan login tenant di Bab 9P)
-- `nik` (16 digit, terenkripsi)
-- `nip`, `npk`
-- `nama_lengkap_gelar`
-- `status_kepegawaian` (PNS, Non-PNS, Honorer)
 - `tugas_utama` *(disederhanakan)* — hanya **"Guru"** atau **"Tendik"**. Ini murni kategori kepegawaian dasar (apakah orang ini mengajar atau tidak), **bukan** tempat menyimpan jabatan/tugas tambahan.
-- `alamat_detail`, `id_desa` *(sama seperti `siswa` — lihat Bab 9A.1)*
-- `mapel_sertifikasi` *(nullable)* — array/tabel pivot ke `mata_pelajaran`, dipakai memvalidasi linearitas jam mengajar yang dijanjikan Bab 4B
+- `jenis_penugasan` (Induk/Tambahan) — diturunkan dari Hubungan Kepegawaian (Bab 9T), tidak diisi manual
 
 > **Koreksi penting — hasil klarifikasi ulang:** rancangan sebelumnya keliru menaruh "Guru BK" dan "Pembina Ekstrakurikuler" sebagai nilai `tugas_utama`, dan versi RBAC sebelumnya (revisi pertama Bab 12) juga masih keliru menaruh "Kepala Madrasah", "Admin Madrasah", dan "Operator Kesiswaan" sebagai satu nilai `Peran` eksklusif. **Keduanya salah dengan alasan yang sama**: di lapangan, **Guru adalah satu entitas tunggal** yang dapat menyandang kombinasi jabatan/tugas tambahan apa pun secara bersamaan — termasuk menjadi Kepala Madrasah (paling umum: Kepala Madrasah tetap seorang guru aktif mengajar, bukan jabatan struktural terpisah), menjadi Operator Kesiswaan (lazim di madrasah kecil dengan staf terbatas), sekaligus Wali Kelas, sekaligus Pembina Ekstrakurikuler. Seluruh jabatan/tugas tambahan ini **tidak boleh disimpan sebagai field tunggal di `pegawai`** — lihat entitas `penugasan_jabatan` di bawah, yang menggantikan pendekatan field tunggal tersebut sepenuhnya.
 
@@ -264,7 +262,7 @@ Satu tabel yang menaungi jabatan/tugas tambahan yang cakupannya **seluruh madras
 ### C. Entitas Akademik & Referensi
 - `tahun_ajaran` *(diperbaiki — granularitas semula per-semester berisiko membuat rombel "berpindah" palsu tiap semester)*: `id_tahun` (PK), `id_madrasah` (FK ke `madrasah`, Bab 9P — **wajib**, tiap madrasah punya kalender tahun ajaran sendiri), `nama_tahun` (contoh: "2026/2027"), `status_aktif`. **Satu baris mewakili satu tahun ajaran penuh (2 semester), bukan per-semester.** `semester` dipindah menjadi field di `jadwal_pelajaran` (lihat di bawah).
   > **Asumsi yang diambil** (perlu dikonfirmasi ke pihak madrasah sebelum backend dibangun): komposisi `rombel` — siswa dan wali kelas — **tetap sama** sepanjang satu tahun ajaran penuh; yang berubah antar semester hanyalah jadwal mata pelajaran. Jika ternyata ada madrasah yang mengubah komposisi rombel di tengah tahun ajaran (pergantian semester), asumsi ini perlu direvisi bersama pihak terkait.
-- `mata_pelajaran`: `id_mapel`, `id_madrasah` (FK — **wajib**; daftar mapel bisa berbeda kebijakan antar madrasah, mis. muatan lokal), `kode_mapel`, `nama_mapel`, `kelompok_mapel`
+- `mata_pelajaran`: `id_mapel`, `id_madrasah` (FK — **wajib**; daftar mapel bisa berbeda kebijakan antar madrasah, mis. muatan lokal), `kode_mapel`, `nama_mapel`, `kelompok_mapel`, `id_bidang` (FK nullable ke `bidang_sertifikasi`, Bab 9S — dasar pengecekan linearitas)
 - `tingkat_pendidikan`: `id_tingkat` (PK), `nama_tingkat` (contoh: Kelas 10 / Kelas III), `urutan` (integer, dipakai untuk memvalidasi kenaikan berjenjang). **Tidak punya `id_madrasah`** — ini referensi nasional bersama (jenjang pendidikan sama untuk semua madrasah), lihat tabel kategori Bab 9P.
 - `rombel`: `id_rombel`, `id_madrasah` (FK — **wajib**), `nama_rombel` (contoh: 10-A), `id_tingkat` (FK), `id_wali_kelas` (FK), `id_tahun` (FK ke `tahun_ajaran` — **tahun penuh, bukan per-semester**, lihat asumsi di atas)
 - `jadwal_pelajaran` *(diperbaiki lagi — revisi kedua, menambahkan dukungan Team Teaching dan Fasilitas)*: `id_jadwal` (PK), `id_rombel` (FK — tenant diwarisi lewat sini, lihat Bab 9P), `id_pegawai` (FK, guru pengajar **utama**), `id_mapel` (FK), `id_fasilitas` (FK nullable ke `fasilitas`, Bab 9Q — diisi hanya kalau sesi ini memakai fasilitas kapasitas tunggal seperti Lab/GOR), `semester` — "Ganjil"/"Genap", `hari`, `jam_mulai`, `jam_selesai`.
@@ -305,6 +303,8 @@ Tabel `anggota_rombel` sebelumnya hanya menyimpan `id_siswa` + `id_rombel`, sehi
 
 ### G. Entitas Riwayat Mutasi *(baru, diperbarui dengan alur persetujuan)*
 - `riwayat_mutasi`: `id_mutasi` (PK), `id_siswa` (FK), `jenis_mutasi` (Masuk/Keluar), `sekolah_asal` (diisi jika Mutasi Masuk), `sekolah_tujuan` (diisi jika Mutasi Keluar), `tanggal_mutasi`, `no_surat_mutasi`, `alasan`, `id_tahun_ajaran` (FK)
+- `id_madrasah` (FK, wajib): isolasi tenant tidak dapat diturunkan dari `siswa` selama `id_siswa` masih kosong.
+- **ADR 0002:** untuk mutasi masuk, `id_siswa` kosong selama belum disetujui; data calon berada di `pengajuan_mutasi_masuk` (Bab 9R).
 - `status_persetujuan` *(baru)* — (Menunggu Persetujuan, Disetujui, Ditolak). Setiap mutasi **wajib** melalui approval, tidak ada opsi "Tidak Perlu" seperti pada pindah rombel — karena mutasi selalu mengubah status resmi siswa.
 - `diajukan_oleh` *(baru, FK ke `id_pegawai`)* — Operator Kesiswaan sebagai eksekutor yang menginput dan mengajukan.
 - `disetujui_oleh` *(baru, nullable, FK ke `id_pegawai`)* — Kepala Madrasah yang memproses via akunnya sendiri.
@@ -376,7 +376,37 @@ Dirancang secukupnya untuk dua kebutuhan yang sudah dijanjikan tapi belum punya 
   | **Turunan tenant** (mewarisi isolasi lewat FK ke entitas akar, tidak perlu kolom `id_madrasah` sendiri) | `anggota_rombel`, `jadwal_pelajaran`, `sesi_tatap_muka`, `absensi_siswa`, `izin_guru`, `komponen_nilai`, `nilai_siswa`, `keanggotaan_ekstra`, `absensi_ekstra`, `riwayat_mutasi`, `pemetaan_kenaikan`, `penugasan_jabatan`, `audit_log`, `sync_log` | Tidak langsung — tenant ditentukan lewat relasi (mis. `jadwal_pelajaran` → `rombel` → `madrasah`) |
 
 - `catatan_bk` **sengaja diberi `id_madrasah` langsung** (bukan hanya lewat `siswa`) supaya kebijakan *row-level security* (Bab 10 poin 19) bisa memeriksa isolasi tenant **dan** kerahasiaan BK dalam satu policy tanpa join tambahan — pertimbangan performa dan kesederhanaan penegakan keamanan sekaligus.
-- **Login dan konteks tenant:** setiap sesi login (`pegawai`) terikat ke tepat satu `id_madrasah` lewat relasi `pegawai.id_madrasah`. Tidak ada pegawai yang beroperasi lintas madrasah dalam satu sesi — kalau seseorang bekerja di lebih dari satu madrasah (jarang tapi mungkin di satu yayasan), dia butuh akun `pegawai` terpisah per madrasah, bukan satu akun lintas tenant.
+- **Login dan konteks tenant:** akun login milik **Orang** (Bab 9Q). Setelah login, Orang yang bertugas di lebih dari satu madrasah memilih satu madrasah, dan sesi terkunci pada `id_madrasah` tersebut. Berpindah madrasah hanya lewat logout lalu login kembali.
+
+---
+
+### Q. Entitas Orang *(ADR 0001)*
+
+- `orang`: `id_orang` (PK), `nik` (terenkripsi, unik), `nip` (nullable), `npk` (nullable), `nama_lengkap_gelar`, `alamat_detail`, `id_desa` (FK), `email` (unik), `password`
+- Tidak memiliki `id_madrasah`: data ini berlaku lintas tenant. Data penugasan tetap terisolasi di `pegawai`.
+
+### R. Entitas Pengajuan Mutasi Masuk *(ADR 0002)*
+
+- `pengajuan_mutasi_masuk`: `id_pengajuan` (PK), `id_madrasah` (FK, wajib), `id_mutasi` (FK ke `riwayat_mutasi`), data calon (`nik`, `nisn`, `nama_lengkap`, `tempat_lahir`, `tanggal_lahir`, `jenis_kelamin`, `agama`, `nama_ibu_kandung`), `id_rombel_tujuan` (FK)
+- Baris pengajuan dihapus saat disetujui (datanya sudah menjadi `siswa`), atau 60 hari setelah ditolak (Bab 10 poin 31).
+
+---
+
+### S. Entitas Sertifikasi
+
+- `bidang_sertifikasi`: `id_bidang` (PK), `kode_bidang`, `nama_bidang` — referensi nasional bersama, tanpa `id_madrasah`
+- `sertifikasi`: `id_sertifikasi` (PK), `id_orang` (FK), `id_bidang` (FK), `nomor_sertifikat`, `nrg`, `berkas_sertifikat`, `status_persetujuan`
+
+### T. Entitas Hubungan Kepegawaian
+
+- `hubungan_kepegawaian`: `id_hubungan` (PK), `id_orang` (FK), `status_kepegawaian`, `tmt`, `id_madrasah_satminkal` (FK nullable), `nama_satminkal_luar` (teks, bila induk di luar aplikasi), `berkas_sk`, `status_persetujuan`, `status_aktif`
+- Satu Orang maksimal satu baris aktif; tepat satu dari dua kolom Satminkal terisi.
+- Madrasah lain hanya melihat **nama** satuan pendidikan induk, tanpa JTM atau penugasan di sana.
+
+### U. Entitas Penugasan Mengajar
+
+- `penugasan_mengajar`: `id_penugasan_mengajar` (PK), `id_pegawai` (FK), `id_rombel` (FK), `id_mapel` (FK), `id_tahun` (FK), `semester`, `jtm_sk`, `nomor_sk`, `tanggal_sk`
+- Sumbernya SK Pembagian Tugas. `jadwal_pelajaran` adalah penempatan hari dan jam dari penugasan ini.
 
 ---
 
@@ -412,7 +442,7 @@ Dirancang secukupnya untuk dua kebutuhan yang sudah dijanjikan tapi belum punya 
  - Aksi persetujuan/penolakan tercatat di `audit_log` sebagai bukti jejak kewenangan.
 
 10. **Mutasi masuk (non-PPDB):**
- - **Operator Kesiswaan sebagai eksekutor**: menginput data mutasi masuk (data siswa, sekolah asal, dokumen pendukung) ke `riwayat_mutasi` dengan `jenis_mutasi` = "Masuk" dan `status_persetujuan` = "Menunggu Persetujuan". Pada tahap ini siswa **belum** berstatus resmi terdaftar/aktif — datanya tersimpan sebagai pengajuan.
+ - **Operator Kesiswaan sebagai eksekutor**: menginput data calon ke `pengajuan_mutasi_masuk` (Bab 9R) dan membuat `riwayat_mutasi` dengan `jenis_mutasi` = "Masuk", `status_persetujuan` = "Menunggu Persetujuan". Belum ada baris `siswa` maupun `anggota_rombel` pada tahap ini.
  - **Persetujuan oleh Kepala Madrasah**, wajib dilakukan melalui akun Kepala Madrasah sendiri (bukan dititipkan ke akun lain) — mengisi `disetujui_oleh` dan `tanggal_persetujuan`.
  - **Jika disetujui:** dalam satu transaksi, sistem (a) mengubah `status_persetujuan` = "Disetujui", (b) membuat baris baru `siswa` berstatus "Aktif" dengan `jalur_masuk` = "Mutasi Masuk", dan (c) membuat baris `anggota_rombel` pertama (`jenis_perpindahan` = "Mutasi Masuk").
  - **Jika ditolak:** `status_persetujuan` = "Ditolak" beserta alasan; tidak ada perubahan apa pun pada data siswa/rombel.
@@ -441,6 +471,7 @@ Dirancang secukupnya untuk dua kebutuhan yang sudah dijanjikan tapi belum punya 
  - Guru **tidak memiliki akses untuk menginput `izin_guru` miliknya sendiri** — field `dicatat_oleh` selalu terisi akun Admin/Kepala Madrasah, sesuai SOP pelaporan lisan yang berlaku di lapangan.
 
 15. **Ambang kedisiplinan & pemenuhan JTM** *(nilai default, dapat diubah Admin/Kepala Madrasah lewat menu Pengaturan — lihat catatan Bab 14)*:
+- Guru juga diberi flag bila **Realisasi Kehadiran JTM** bulanannya di bawah ambang yang dapat diatur Admin Madrasah (default 80%). Pembaginya adalah seluruh sesi terjadwal, termasuk yang tidak pernah diinput.
  - Sesi berstatus **"Digantikan Mendadak"** yang terjadi **≥3 kali dalam 1 bulan** untuk guru yang sama memicu flag otomatis di dashboard Kepala Madrasah dan menyiapkan draf Surat Teguran (Bab 4C).
  - Sesi berstatus **"Digantikan Terjadwal"** (izin yang dilaporkan sesuai SOP, termasuk darurat yang direkonsiliasi) **tidak dihitung** sebagai pelanggaran kedisiplinan sama sekali — hanya tercatat sebagai data kehadiran biasa.
  - **Realisasi JTM** dihitung per guru per bulan: `(jumlah sesi dengan status "Tepat Waktu" atau "Terlambat") ÷ (jumlah sesi terjadwal di jadwal_pelajaran)` — dipakai untuk memantau linearitas jam mengajar sesuai kebutuhan sertifikasi, dilaporkan di dashboard Kepala Madrasah dan modul Wawasan (AI, Bab 5).
@@ -465,11 +496,14 @@ Dirancang secukupnya untuk dua kebutuhan yang sudah dijanjikan tapi belum punya 
 
 19. **Kerahasiaan catatan BK:** entri `catatan_bk` dengan `tingkat_kerahasiaan` = "Rahasia" hanya dapat dibaca oleh `id_pegawai_bk` yang menulisnya dan Kepala Madrasah — tervalidasi di level aplikasi **dan** di level basis data (row-level security), bukan hanya disembunyikan di UI, sejalan dengan prinsip Bab 7 (Keamanan & Kepatuhan Data).
 
-22. **Dua metrik "JTM" yang berbeda — wajib dibedakan penamaannya di seluruh dokumen/kode (baru, hasil audit implementasi)**: sistem memiliki **dua** metrik berbeda yang sama-sama disingkat "JTM", jangan dianggap satu:
- - **"Realisasi Kehadiran JTM"** (Bab 10 poin 15) — rasio `(sesi Tepat Waktu + Terlambat) ÷ total sesi terjadwal bulan itu`, sumber `sesi_tatap_muka`, mengukur **keandalan kehadiran** guru terhadap jadwalnya sendiri. Dipakai untuk flag kedisiplinan.
- - **"JTM Terjadwal"** (baru, menjawab kebutuhan linearitas sertifikasi yang sebelumnya jadi janji kosong) — total jam mengajar per minggu dari seluruh baris `jadwal_pelajaran` seorang guru, dibandingkan terhadap standar Tunjangan Profesi Guru (minimal 24, maksimal 37.5 JTM/minggu). Sumber murni `jadwal_pelajaran`, **tidak** melibatkan `sesi_tatap_muka` sama sekali — ini murni ukuran beban **terjadwal**, bukan kehadiran.
- - **Durasi satu JP** (jam pelajaran) dipakai untuk menghitung "JTM Terjadwal" **bergantung preset jenjang madrasah** (mis. MI 35 menit, MTs 40 menit, MA 45 menit) — preset yang salah pilih akan membuat status kepatuhan (Underload/Ideal/Overload) seluruh guru salah tanpa terdeteksi otomatis; Admin wajib memverifikasi preset aktif sebelum data ini dipakai untuk keperluan resmi (pengajuan TPG).
- - Kedua metrik ini **independen** dan **tidak boleh saling menggantikan** dalam perhitungan atau laporan apa pun — endpoint API Tahap 2 untuk keduanya harus terpisah jelas (lihat `backend.md`), bukan digabung jadi satu angka "JTM" tunggal yang ambigu.
+22. **Metrik JTM dibedakan penamaannya** di seluruh dokumen dan kode:
+
+- **Realisasi Kehadiran JTM** (poin 15): sesi terlaksana oleh guru terjadwal dibanding seluruh sesi terjadwal. Sumber `sesi_tatap_muka`; hanya untuk kedisiplinan.
+- **JTM SK**: jumlah `jtm_sk` pada `penugasan_mengajar`.
+- **JTM Terjadwal**: jumlah JP per minggu pada `jadwal_pelajaran`. Durasi satu JP mengikuti preset jenjang madrasah, yang wajib diverifikasi Admin.
+- Sistem menampilkan **JTM SK, JTM Terjadwal, dan selisihnya** untuk madrasah yang sedang aktif, tanpa mengubah salah satunya. Jam yang tidak linear dengan Sertifikasi tetap tampil, tetapi tidak dihitung untuk sertifikasi.
+- Tidak ada label Underload/Ideal/Overload. Untuk guru bersertifikat, peringatan hanya muncul bila JTM SK di atas 40, atau guru Induk di bawah 6 JTM. Peringatan 6 JTM tidak diterapkan pada Kepala Madrasah, guru kelas, dan Guru BK, yang bebannya dihitung dengan cara lain (KMA 736/2026 jo. KMA 943/2026; **perlu diverifikasi ke salinan resmi**).
+- Sistem tidak menyatakan kelayakan tunjangan. Sistem hanya menyediakan data internal sebagai bahan SKMT; penetapan beban kerja resmi lewat SKBK Kantor Kementerian Agama.
 
 ### Aturan Tambahan — Isolasi Multi-Tenant *(baru — keputusan produk: multi-tenant sungguhan dibangun di Tahap 2)*
 
@@ -477,9 +511,23 @@ Dirancang secukupnya untuk dua kebutuhan yang sudah dijanjikan tapi belum punya 
 
 24. **Referensi silang antar tenant wajib divalidasi eksplisit.** Setiap kali sebuah entitas turunan menunjuk ke lebih dari satu entitas akar tenant sekaligus (mis. `jadwal_pelajaran` menunjuk ke `rombel` **dan** `pegawai`), sistem wajib memvalidasi bahwa `id_madrasah` keduanya **sama** — mencegah kesalahan input (sengaja atau tidak) yang menjadwalkan guru madrasah A untuk mengajar rombel madrasah B.
 
-25. **Login dan penukaran tenant.** Satu sesi login `pegawai` terikat ke tepat satu `id_madrasah` (Bab 9P). Sistem **tidak** menyediakan mekanisme "beralih madrasah" dalam satu sesi — kalaupun suatu saat dibutuhkan (mis. pengawas yayasan yang mengawasi banyak madrasah), itu didesain sebagai peran/akun terpisah dengan cakupan lintas-tenant eksplisit, bukan penukaran konteks diam-diam pada akun `pegawai` biasa.
+25. **Login dan penukaran tenant.** Akun login milik Orang (Bab 9Q). Satu sesi terikat ke tepat satu `id_madrasah` yang dipilih setelah login. Sistem **tidak** menyediakan mekanisme "beralih madrasah" dalam satu sesi.
 
 26. **Referensi nasional bersama tidak diisolasi.** `master_provinsi/kabupaten/kecamatan/desa` dan `tingkat_pendidikan` (Bab 9P, tabel kategori) **sengaja tidak** punya `id_madrasah` — data ini identik untuk seluruh tenant dan dikelola terpusat (bukan diduplikasi per madrasah), untuk menghindari inkonsistensi data referensi antar tenant.
+
+### Aturan Tambahan — Persetujuan Mandiri & Koreksi Presensi
+
+27. **Persetujuan mandiri diizinkan.** Pegawai yang berwenang mengajukan sekaligus menyetujui (mis. Kepala Madrasah yang merangkap Operator Kesiswaan) boleh menyetujui pengajuannya sendiri. Sistem wajib menandainya sebagai "Persetujuan Mandiri" di `audit_log` dan di dashboard Kepala Madrasah.
+
+28. **Input presensi pertama mengunci catatan kehadiran guru.** `id_pegawai_pelaksana`, `waktu_input`, dan `status_kehadiran_guru` berdasarkan input presensi pertama tidak berubah karena Koreksi Presensi. Koreksi hanya mengubah status kehadiran siswa dan wajib tercatat di `audit_log`. Rekonsiliasi izin (poin 14) tetap boleh mengubah status sesi.
+
+### Aturan Tambahan — Identitas Orang, Input oleh Admin & Retensi Pengajuan
+
+29. **Identitas Orang hanya diubah oleh Orang itu sendiri**, lewat pengajuan yang disetujui Kepala Madrasah. Admin madrasah lain hanya dapat menautkan Orang yang sudah ada dengan NIK yang cocok persis, tanpa melihat penugasannya di madrasah lain. Bila Orang bertugas di lebih dari satu madrasah, penyetujunya adalah Kepala Madrasah dari sesi tempat pengajuan dibuat; Kepala Madrasah lainnya menerima pemberitahuan. Ketentuan yang sama berlaku untuk data Sertifikasi beserta berkasnya. **Hubungan Kepegawaian** (termasuk Satminkal) juga diajukan oleh Orang yang bersangkutan beserta SK. Penyetujunya Kepala Madrasah Satminkal yang baru, atau Kepala Madrasah dari sesi pengajuan bila induknya di luar aplikasi; Satminkal lama menerima pemberitahuan.
+
+30. **Guru Pelaksana diambil dari akun yang login.** Pengecualian: Admin Madrasah boleh menginput atas nama seorang guru, dengan memilih Guru Pelaksana dan wajib mengisi alasan. Sesi ditandai "diinput oleh Admin".
+
+31. **Retensi pengajuan mutasi masuk yang ditolak.** Data pribadi calon dihapus 60 hari setelah penolakan, termasuk salinannya di `audit_log`. Yang disimpan hanya tanggal, keputusan, dan penyetuju.
 
 ---
 
@@ -487,6 +535,31 @@ Dirancang secukupnya untuk dua kebutuhan yang sudah dijanjikan tapi belum punya 
 
 ```mermaid
 erDiagram
+
+    ORANG ||--o{ SERTIFIKASI : "memiliki"
+    ORANG ||--o{ HUBUNGAN_KEPEGAWAIAN : "diikat oleh"
+    PEGAWAI ||--o{ PENUGASAN_MENGAJAR : "ditugaskan"
+    ROMBEL ||--o{ PENUGASAN_MENGAJAR : "diampu"
+    MATA_PELAJARAN ||--o{ PENUGASAN_MENGAJAR : "untuk"
+
+    ORANG {
+        int id_orang PK
+        string nik UK "terenkripsi"
+        string nip
+        string npk
+        string nama_lengkap_gelar
+        int id_desa FK
+        string email UK
+    }
+
+    PENGAJUAN_MUTASI_MASUK {
+        int id_pengajuan PK
+        int id_madrasah FK "Tenant"
+        int id_mutasi FK
+    }
+
+    ORANG ||--o{ PEGAWAI : "ditugaskan sebagai"
+    RIWAYAT_MUTASI ||--o| PENGAJUAN_MUTASI_MASUK : "memuat data calon"
     %% Entitas Akar Multi-Tenant
     MADRASAH {
         int id_madrasah PK
@@ -507,14 +580,9 @@ erDiagram
 
     PEGAWAI {
         int id_pegawai PK
+        int id_orang FK
         int id_madrasah FK "Tenant — 1 pegawai = 1 madrasah"
-        string nik "16 Digit, terenkripsi"
-        string nip
-        string npk
-        string nama_lengkap
-        string status_kepegawaian
         enum tugas_utama "Guru/Tendik"
-        int id_desa FK
     }
 
     PENUGASAN_JABATAN {
@@ -754,7 +822,7 @@ erDiagram
     ROMBEL ||--o{ ABSENSI_SISWA : "direkap berdasarkan"
     PEGAWAI ||--o{ AUDIT_LOG : "melakukan aksi"
     MASTER_DESA ||--o{ SISWA : "berdomisili di"
-    MASTER_DESA ||--o{ PEGAWAI : "berdomisili di"
+    MASTER_DESA ||--o{ ORANG : "berdomisili di"
     MATA_PELAJARAN ||--o{ KOMPONEN_NILAI : "memiliki komponen"
     KOMPONEN_NILAI ||--o{ NILAI_SISWA : "dinilai sebagai"
     SISWA ||--o{ NILAI_SISWA : "memperoleh"

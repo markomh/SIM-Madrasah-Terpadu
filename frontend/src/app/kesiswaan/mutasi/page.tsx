@@ -90,10 +90,10 @@ export default function MutasiPage() {
   const filteredMutasi = useMemo(() => {
     return mutasi.filter((m) => {
       const q = filterQuery.toLowerCase();
-      const s = siswaMap.get(m.id_siswa);
+      const s = siswaMap.get(m.id_siswa ?? "") ?? m.siswa ?? m.calon;
       const matchQ =
         !q ||
-        m.id_siswa.toLowerCase().includes(q) ||
+        m.id_siswa?.toLowerCase().includes(q) ||
         (m.no_surat_mutasi && m.no_surat_mutasi.toLowerCase().includes(q)) ||
         (s?.nama_lengkap && s.nama_lengkap.toLowerCase().includes(q)) ||
         (s?.nisn && s.nisn.includes(q));
@@ -167,10 +167,10 @@ export default function MutasiPage() {
             filterStatus={filterStatus}
             setFilterStatus={setFilterStatus}
             onTimelineClick={(m) => {
-              const s = siswaMap.get(m.id_siswa);
+              const s = siswaMap.get(m.id_siswa ?? "") ?? m.siswa ?? m.calon;
               setTimelineTarget({
                 recordId: m.id_mutasi,
-                title: `Timeline Mutasi: ${s?.nama_lengkap ?? m.id_siswa}`,
+                title: `Timeline Mutasi: ${s?.nama_lengkap ?? "Siswa"}`,
                 metadata: {
                   nama_siswa: s?.nama_lengkap,
                   nisn: s?.nisn,

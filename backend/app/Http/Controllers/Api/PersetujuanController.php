@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AnggotaRombel;
 use App\Models\RiwayatMutasi;
+use App\Services\MutasiMasukService;
 use App\Models\Surat;
 use App\Services\PegawaiAccessService;
 use App\Services\PersuratanService;
@@ -69,8 +70,7 @@ class PersetujuanController extends Controller
         }
 
         // 2. Mutasi (scoped to current tenant via siswa)
-        $mutasi = RiwayatMutasi::whereHas('siswa')
-            ->with('siswa')
+        $mutasi = RiwayatMutasi::with(['siswa', 'pengajuan'])
             ->where('status_persetujuan', 'Menunggu Persetujuan')
             ->get();
 
@@ -92,6 +92,7 @@ class PersetujuanController extends Controller
                     'tanggal_persetujuan' => $m->tanggal_persetujuan?->toDateString() ?? $m->tanggal_persetujuan,
                     'id_tahun'            => $m->id_tahun_ajaran,
                     'id_surat_skp'        => $m->id_surat_skp,
+                    'calon'               => $m->calon,
                     'siswa'               => $m->siswa ? [
                         'id_siswa'     => $m->siswa->id_siswa,
                         'nama_lengkap' => $m->siswa->nama_lengkap,
@@ -184,15 +185,7 @@ class PersetujuanController extends Controller
                         'status_keanggotaan' => 'Keluar',
                     ]);
             } elseif ($mutasi->jenis_mutasi === 'Masuk') {
-                $mutasi->siswa()->update(['status_siswa' => 'Aktif']);
-                // Aktifkan keanggotaan rombel baru
-                AnggotaRombel::where('id_siswa', $mutasi->id_siswa)
-                    ->where('jenis_perpindahan', 'Mutasi Masuk')
-                    ->where('status_persetujuan', 'Menunggu Persetujuan')
-                    ->get()
-                    ->each(function ($anggota) use ($actor, $isKamad) {
-                        $this->approve($anggota, $actor, $isKamad);
-                    });
+                app(MutasiMasukService::class)->terima($mutasi);
             }
 
             return response()->json(['data' => $mutasi]);
@@ -210,17 +203,6 @@ class PersetujuanController extends Controller
 
         return DB::transaction(function () use ($mutasi, $actor, $isKamad) {
             $this->reject($mutasi, $actor, $isKamad);
-
-            if ($mutasi->jenis_mutasi === 'Masuk') {
-                AnggotaRombel::where('id_siswa', $mutasi->id_siswa)
-                    ->where('jenis_perpindahan', 'Mutasi Masuk')
-                    ->where('status_persetujuan', 'Menunggu Persetujuan')
-                    ->get()
-                    ->each(function ($anggota) use ($actor, $isKamad) {
-                        $this->reject($anggota, $actor, $isKamad);
-                    });
-            }
-
             return response()->json(['data' => $mutasi]);
         });
     }
@@ -270,14 +252,7 @@ class PersetujuanController extends Controller
                                 'status_keanggotaan' => 'Keluar',
                             ]);
                     } elseif ($mutasi->jenis_mutasi === 'Masuk') {
-                        $mutasi->siswa()->update(['status_siswa' => 'Aktif']);
-                        AnggotaRombel::where('id_siswa', $mutasi->id_siswa)
-                            ->where('jenis_perpindahan', 'Mutasi Masuk')
-                            ->where('status_persetujuan', 'Menunggu Persetujuan')
-                            ->get()
-                            ->each(function ($anggota) use ($actor, $isKamad) {
-                                $this->approve($anggota, $actor, $isKamad);
-                            });
+                        app(MutasiMasukService::class)->terima($mutasi);
                     }
                 }
             }
@@ -316,18 +291,7 @@ class PersetujuanController extends Controller
             foreach ($idMutasiList as $idMutasi) {
                 $mutasi = RiwayatMutasi::find($idMutasi);
                 if ($mutasi) {
-                    $this->reject($mutasi, $actor, $isKamad);
-                    
-                    if ($mutasi->jenis_mutasi === 'Masuk') {
-                        AnggotaRombel::where('id_siswa', $mutasi->id_siswa)
-                            ->where('jenis_perpindahan', 'Mutasi Masuk')
-                            ->where('status_persetujuan', 'Menunggu Persetujuan')
-                            ->get()
-                            ->each(function ($anggota) use ($actor, $isKamad) {
-                                $this->reject($anggota, $actor, $isKamad);
-                            });
-                    }
-                }
+                    $this->reject($mutasi, $actor, $isKamad);                }
             }
 
             return response()->json([
@@ -413,8 +377,12 @@ class PersetujuanController extends Controller
         if ($mutasi->status_persetujuan !== 'Menunggu Persetujuan') {
             return response()->json(['message' => 'Mutasi sudah diproses sebelumnya.'], 422);
         }
+        if ($mutasi->jenis_mutasi !== 'Keluar') {
+            return response()->json(['message' => 'Hanya mutasi keluar yang dapat menerbitkan SKP.'], 422);
+        }
 
-        $idPenandatangan = $request->input('id_penandatangan', auth()->user()->id_pegawai);
+        // Penandatangan selalu Kepala Madrasah yang login; nilai dari request diabaikan.
+        $idPenandatangan = auth()->user()->id_pegawai;
 
         return DB::transaction(function () use ($mutasi, $idPenandatangan) {
             $siswa = $mutasi->siswa;
@@ -479,8 +447,6 @@ class PersetujuanController extends Controller
                         'status_keanggotaan' => 'Keluar',
                     ]);
                 }
-            } elseif ($mutasi->jenis_mutasi === 'Masuk') {
-                $mutasi->siswa()->update(['status_siswa' => 'Aktif']);
             }
 
             return response()->json([
