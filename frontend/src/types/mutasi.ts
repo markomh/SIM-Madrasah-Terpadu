@@ -13,7 +13,8 @@ export type BerkasPendukung = {
 
 export type RiwayatMutasi = {
   id_mutasi: string;
-  id_siswa: string;
+  /** null: mutasi masuk yang belum disetujui (ADR 0002) */
+  id_siswa: string | null;
   jenis_mutasi: JenisMutasi;
   sekolah_asal: string | null;
   sekolah_tujuan: string | null;
@@ -31,5 +32,10 @@ export type RiwayatMutasi = {
     id_siswa: string;
     nama_lengkap: string;
     nisn: string;
+  } | null;
+  calon?: {
+    nama_lengkap: string;
+    nisn: string | null;
+    id_rombel_tujuan: string;
   } | null;
 };

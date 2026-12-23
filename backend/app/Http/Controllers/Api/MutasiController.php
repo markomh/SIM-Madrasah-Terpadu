@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\PengajuanMutasiMasuk;
 use App\Models\RiwayatMutasi;
-use App\Models\Siswa;
+use App\Services\MutasiMasukService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * MutasiController
@@ -19,10 +21,11 @@ use Illuminate\Support\Facades\DB;
  */
 class MutasiController extends Controller
 {
+    public function __construct(private MutasiMasukService $mutasiMasuk) {}
+
     public function index(Request $request): JsonResponse
     {
-        $data = RiwayatMutasi::whereHas('siswa')
-            ->with(['siswa', 'tahunAjaran'])
+        $data = RiwayatMutasi::with(['siswa', 'pengajuan', 'tahunAjaran'])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -31,7 +34,7 @@ class MutasiController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $mutasi = RiwayatMutasi::with(['siswa', 'tahunAjaran'])->findOrFail($id);
+        $mutasi = RiwayatMutasi::with(['siswa', 'pengajuan', 'tahunAjaran'])->findOrFail($id);
         return response()->json(['data' => $mutasi]);
     }
 
@@ -41,6 +44,9 @@ class MutasiController extends Controller
 
         $isMasuk = $request->input('jenis_mutasi') === 'Masuk';
 
+        $milikTenant = fn (string $tabel, string $kolom) => Rule::exists($tabel, $kolom)
+            ->where('id_madrasah', auth()->user()->id_madrasah);
+
         $rules = [
             'jenis_mutasi'     => 'required|in:Masuk,Keluar',
             'sekolah_asal'     => $isMasuk ? 'required|string|max:150' : 'nullable|string|max:150',
@@ -48,7 +54,7 @@ class MutasiController extends Controller
             'tanggal_mutasi'   => 'required|date',
             'no_surat_mutasi'  => $isMasuk ? 'nullable|string|max:100' : 'required|string|max:100',
             'alasan'           => 'required|string',
-            'id_tahun_ajaran'  => 'required|exists:tahun_ajaran,id_tahun',
+            'id_tahun_ajaran'  => ['required', $milikTenant('tahun_ajaran', 'id_tahun')],
         ];
 
         if ($isMasuk) {
@@ -58,53 +64,23 @@ class MutasiController extends Controller
             $rules['jenis_kelamin']    = 'required|in:L,P';
             $rules['agama']            = 'required|string|max:50';
             $rules['nama_ibu_kandung'] = 'required|string|max:150';
-            $rules['id_rombel_tujuan'] = 'required|exists:rombel,id_rombel';
+            $rules['id_rombel_tujuan'] = ['required', $milikTenant('rombel', 'id_rombel')];
             $rules['nik']              = 'nullable|string|size:16';
             $rules['nisn']             = 'nullable|string|max:20';
         } else {
-            $rules['id_siswa']         = 'required|exists:siswa,id_siswa';
+            $rules['id_siswa']         = ['required', $milikTenant('siswa', 'id_siswa')];
         }
 
         $request->validate($rules);
 
         return DB::transaction(function () use ($request, $isMasuk) {
-            $idSiswa = $request->id_siswa;
-
-            if ($isMasuk) {
-                $nikHash = $request->nik ? hash('sha256', $request->nik) : null;
-                if ($nikHash && Siswa::where('nik_hash', $nikHash)->exists()) {
-                    return response()->json(['message' => 'NIK siswa sudah terdaftar di sistem.'], 422);
-                }
-
-                $siswa = Siswa::create([
-                    'id_madrasah'      => auth()->user()->id_madrasah,
-                    'nama_lengkap'     => $request->nama_lengkap,
-                    'tempat_lahir'     => $request->tempat_lahir,
-                    'tanggal_lahir'    => $request->tanggal_lahir,
-                    'jenis_kelamin'    => $request->jenis_kelamin,
-                    'agama'            => $request->agama,
-                    'nama_ibu_kandung' => $request->nama_ibu_kandung,
-                    'nisn'             => $request->nisn,
-                    'nik'              => $request->nik,
-                    'nik_hash'         => $nikHash,
-                    'status_siswa'     => 'Mutasi Masuk',
-                    'jalur_masuk'      => 'Mutasi Masuk',
-                ]);
-                $idSiswa = $siswa->id_siswa;
-
-                \App\Models\AnggotaRombel::create([
-                    'id_siswa'           => $idSiswa,
-                    'id_rombel'          => $request->id_rombel_tujuan,
-                    'tanggal_mulai'      => $request->tanggal_mutasi,
-                    'status_keanggotaan' => 'Aktif',
-                    'jenis_perpindahan'  => 'Mutasi Masuk',
-                    'status_persetujuan' => 'Menunggu Persetujuan',
-                    'diajukan_oleh'      => auth()->user()->id_pegawai,
-                ]);
+            $nikHash = $isMasuk && $request->nik ? hash('sha256', $request->nik) : null;
+            if ($nikHash && $this->mutasiMasuk->nikSedangDipakai($nikHash)) {
+                return response()->json(['message' => 'NIK siswa sudah terdaftar atau sedang diajukan.'], 422);
             }
 
             $mutasi = RiwayatMutasi::create([
-                'id_siswa'           => $idSiswa,
+                'id_siswa'           => $isMasuk ? null : $request->id_siswa,
                 'jenis_mutasi'       => $request->jenis_mutasi,
                 'sekolah_asal'       => $request->sekolah_asal,
                 'sekolah_tujuan'     => $request->sekolah_tujuan,
@@ -116,7 +92,19 @@ class MutasiController extends Controller
                 'diajukan_oleh'      => auth()->user()->id_pegawai,
             ]);
 
-            return response()->json(['data' => $mutasi->load('siswa')], 201);
+            if ($isMasuk) {
+                PengajuanMutasiMasuk::create([
+                    ...$request->only([
+                        'nik', 'nisn', 'nama_lengkap', 'tempat_lahir', 'tanggal_lahir',
+                        'jenis_kelamin', 'agama', 'nama_ibu_kandung', 'id_rombel_tujuan',
+                    ]),
+                    'id_madrasah' => auth()->user()->id_madrasah,
+                    'id_mutasi' => $mutasi->id_mutasi,
+                    'nik_hash' => $nikHash,
+                ]);
+            }
+
+            return response()->json(['data' => $mutasi->load(['siswa', 'pengajuan'])], 201);
         });
     }
 

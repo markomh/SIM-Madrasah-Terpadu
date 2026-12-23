@@ -167,7 +167,7 @@ export default function PersetujuanPage() {
               ? it.jenis === "pindah_rombel" && it.data.id_anggota === g.id
               : it.jenis === "mutasi" && it.data.id_mutasi === g.id
           );
-          const nama = item && item.jenis !== "surat_dinas" ? siswaMap[item.data.id_siswa]?.nama_lengkap ?? "Siswa" : g.id;
+          const nama = item && item.jenis !== "surat_dinas" ? siswaMap[item.data.id_siswa ?? ""]?.nama_lengkap ?? (item.jenis === "mutasi" ? item.data.calon?.nama_lengkap : undefined) ?? "Siswa" : g.id;
           return { id: g.id, name: nama, reason: g.alasan };
         });
 
@@ -231,7 +231,7 @@ export default function PersetujuanPage() {
               ? it.jenis === "pindah_rombel" && it.data.id_anggota === g.id
               : it.jenis === "mutasi" && it.data.id_mutasi === g.id
           );
-          const nama = item && item.jenis !== "surat_dinas" ? siswaMap[item.data.id_siswa]?.nama_lengkap ?? "Siswa" : g.id;
+          const nama = item && item.jenis !== "surat_dinas" ? siswaMap[item.data.id_siswa ?? ""]?.nama_lengkap ?? (item.jenis === "mutasi" ? item.data.calon?.nama_lengkap : undefined) ?? "Siswa" : g.id;
           return { id: g.id, name: nama, reason: g.alasan };
         });
 

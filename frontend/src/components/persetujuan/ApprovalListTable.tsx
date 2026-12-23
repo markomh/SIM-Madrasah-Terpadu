@@ -224,7 +224,7 @@ export function ApprovalListTable({
           );
         } else if (item.jenis === "mutasi") {
           const idSiswa = item.data.id_siswa;
-          const s = siswaMap[idSiswa];
+          const s = siswaMap[idSiswa ?? ""] ?? item.data.siswa ?? item.data.calon;
 
           return (
             <StatusStrip
@@ -265,7 +265,7 @@ export function ApprovalListTable({
                       <div>
                         <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                           <User size={15} className="text-primary" />
-                          {s?.nama_lengkap ?? idSiswa}
+                          {s?.nama_lengkap ?? "Siswa"}
                           <span className="font-mono text-xs font-normal text-muted">
                             (NISN: {s?.nisn ?? "-"})
                           </span>
@@ -351,7 +351,7 @@ export function ApprovalListTable({
                           onOpenTimelineDrawer({
                             recordId: item.data.id_mutasi,
                             recordType: "riwayat_mutasi",
-                            title: `Timeline Mutasi: ${s?.nama_lengkap ?? idSiswa}`,
+                            title: `Timeline Mutasi: ${s?.nama_lengkap ?? "Siswa"}`,
                             metadata: {
                               nama_siswa: s?.nama_lengkap,
                               nisn: s?.nisn,

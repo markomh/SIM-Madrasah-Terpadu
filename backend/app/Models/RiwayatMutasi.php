@@ -2,32 +2,21 @@
 
 namespace App\Models;
 
+use App\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Ramsey\Uuid\Uuid;
 
 class RiwayatMutasi extends Model
 {
-    /**
-     * TENANT SCOPING: tabel ini TIDAK memiliki kolom id_madrasah,
-     * sehingga BelongsToTenant TIDAK boleh dipasang di sini.
-     *
-     * Isolasi tenant dijamin secara implisit via relasi ke Siswa:
-     * - MutasiController menggunakan whereHas('siswa') sehingga hanya
-     *   mutasi milik siswa di tenant aktif yang dikembalikan.
-     * - Siswa sudah memiliki BelongsToTenant global scope.
-     *
-     * Jika di masa depan ada query mutasi tanpa join siswa, tambahkan
-     * kolom id_madrasah ke tabel dan pasang trait ini.
-     *
-     * @see AGENTS.md Bab 3 — Multi-Tenant
-     * @see MutasiController::index() — whereHas('siswa')
-     */
+    use BelongsToTenant;
+
     protected $table = 'riwayat_mutasi';
     protected $primaryKey = 'id_mutasi';
     public $incrementing = false;
     protected $keyType = 'string';
 
     protected $fillable = [
+        'id_madrasah',
         'id_siswa',
         'jenis_mutasi',
         'sekolah_asal',
@@ -44,6 +33,11 @@ class RiwayatMutasi extends Model
     ];
 
 
+    // Relasi pengajuan tidak diserialisasi mentah; API memakai atribut `calon`.
+    protected $hidden = ['pengajuan'];
+
+    protected $appends = ['calon'];
+
     protected $casts = [
         'tanggal_mutasi'      => 'date',
         'tanggal_persetujuan' => 'datetime',
@@ -54,7 +48,21 @@ class RiwayatMutasi extends Model
         parent::boot();
         static::creating(function ($m) {
             $m->id_mutasi = $m->id_mutasi ?: (string) Uuid::uuid4();
+            // Di luar request (seeder, job) tidak ada konteks tenant.
+            $m->id_madrasah = $m->id_madrasah ?: Siswa::find($m->id_siswa)?->id_madrasah;
         });
+    }
+
+    public function pengajuan()
+    {
+        return $this->hasOne(PengajuanMutasiMasuk::class, 'id_mutasi');
+    }
+
+    public function getCalonAttribute(): ?array
+    {
+        $calon = $this->relationLoaded('pengajuan') ? $this->pengajuan : null;
+
+        return $calon?->only(['nama_lengkap', 'nisn', 'id_rombel_tujuan']);
     }
 
     public function siswa()
