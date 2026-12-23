@@ -303,6 +303,7 @@ Tabel `anggota_rombel` sebelumnya hanya menyimpan `id_siswa` + `id_rombel`, sehi
 
 ### G. Entitas Riwayat Mutasi *(baru, diperbarui dengan alur persetujuan)*
 - `riwayat_mutasi`: `id_mutasi` (PK), `id_siswa` (FK), `jenis_mutasi` (Masuk/Keluar), `sekolah_asal` (diisi jika Mutasi Masuk), `sekolah_tujuan` (diisi jika Mutasi Keluar), `tanggal_mutasi`, `no_surat_mutasi`, `alasan`, `id_tahun_ajaran` (FK)
+- `id_madrasah` (FK, wajib): isolasi tenant tidak dapat diturunkan dari `siswa` selama `id_siswa` masih kosong.
 - **ADR 0002:** untuk mutasi masuk, `id_siswa` kosong selama belum disetujui; data calon berada di `pengajuan_mutasi_masuk` (Bab 9R).
 - `status_persetujuan` *(baru)* — (Menunggu Persetujuan, Disetujui, Ditolak). Setiap mutasi **wajib** melalui approval, tidak ada opsi "Tidak Perlu" seperti pada pindah rombel — karena mutasi selalu mengubah status resmi siswa.
 - `diajukan_oleh` *(baru, FK ke `id_pegawai`)* — Operator Kesiswaan sebagai eksekutor yang menginput dan mengajukan.
@@ -387,6 +388,7 @@ Dirancang secukupnya untuk dua kebutuhan yang sudah dijanjikan tapi belum punya 
 ### R. Entitas Pengajuan Mutasi Masuk *(ADR 0002)*
 
 - `pengajuan_mutasi_masuk`: `id_pengajuan` (PK), `id_madrasah` (FK, wajib), `id_mutasi` (FK ke `riwayat_mutasi`), data calon (`nik`, `nisn`, `nama_lengkap`, `tempat_lahir`, `tanggal_lahir`, `jenis_kelamin`, `agama`, `nama_ibu_kandung`), `id_rombel_tujuan` (FK)
+- Baris pengajuan dihapus saat disetujui (datanya sudah menjadi `siswa`), atau 60 hari setelah ditolak (Bab 10 poin 31).
 
 ---
 

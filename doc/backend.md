@@ -147,7 +147,19 @@ Schema::create('penugasan_jabatan', function (Blueprint $table) {
 - `jadwal_pelajaran` — **wajib** ada kolom `semester` (`enum: Ganjil, Genap`). Unique constraint: `(id_pegawai, hari, jam_mulai, semester)` sesuai SRS Bab 10 poin 3. **Tidak butuh `id_madrasah` sendiri** (tenant diwarisi dari `id_rombel`), **tapi** Form Request wajib validasi `id_rombel` dan `id_pegawai` berasal dari `id_madrasah` yang sama (SRS Bab 10 poin 24) — cegah guru madrasah A dijadwalkan mengajar rombel madrasah B.
   > **Catatan migrasi paling kritis di seluruh dokumen ini:** `tahun_ajaran` **tidak boleh** punya kolom `semester`. Ini koreksi dari kesalahan yang sempat terjadi di frontend Tahap 1 (lihat `FRONTEND.md` Bab 4, catatan pada `TahunAjaran`) — kalau `semester` ditaruh di `tahun_ajaran`, `rombel` akan "berpindah" secara palsu tiap pergantian semester. Pastikan migration `tahun_ajaran` **tidak** memiliki kolom ini sejak awal.
 - `anggota_rombel` — kolom persetujuan lengkap (`status_persetujuan`, `diajukan_oleh`, `disetujui_oleh`, `tanggal_persetujuan`) sesuai SRS Bab 9E. Constraint aplikasi (bukan DB constraint, karena butuh query kondisional): maksimal satu baris `tanggal_selesai IS NULL` per `id_siswa` — tegakkan lewat Eloquent Observer atau Service class, uji dengan test khusus (Bab 8).
-- `pemetaan_kenaikan`, `riwayat_mutasi` — sesuai SRS Bab 9F, 9G apa adanya, termasuk kolom persetujuan di `riwayat_mutasi`. Tidak butuh `id_madrasah` sendiri (diwarisi dari `siswa`/`rombel` terkait).
+- `pemetaan_kenaikan` — sesuai SRS Bab 9F apa adanya. Tidak butuh `id_madrasah` sendiri.
+- `riwayat_mutasi` — SRS Bab 9G. **Wajib** `id_madrasah` FK (`BelongsToTenant`); `id_siswa` nullable (wajib terisi untuk `Keluar`, kosong untuk `Masuk` yang belum disetujui).
+- `pengajuan_mutasi_masuk` — SRS Bab 9R. `id_pengajuan` PK, `id_madrasah` FK (`BelongsToTenant`), `id_mutasi` FK unik, `nik` terenkripsi + `nik_hash`, `nisn` nullable, `nama_lengkap`, `tempat_lahir`, `tanggal_lahir`, `jenis_kelamin`, `agama`, `nama_ibu_kandung`, `id_rombel_tujuan` FK.
+
+**Alur mutasi masuk**
+
+1. `POST /mutasi` (`jenis_mutasi = Masuk`) membuat `riwayat_mutasi` + `pengajuan_mutasi_masuk` dalam satu transaksi. Tidak membuat `siswa` atau `anggota_rombel`. NIK ditolak (422) bila sudah ada pada `siswa` atau pengajuan lain yang masih menunggu di madrasah ini. `id_rombel_tujuan` dan `id_tahun_ajaran` wajib milik madrasah yang sama.
+2. Persetujuan (satuan maupun massal) dalam satu transaksi: periksa ulang NIK, buat `siswa` (`Aktif`, `jalur_masuk = Mutasi Masuk`), buat `anggota_rombel` (`Aktif`, `Disetujui`, `tanggal_mulai = tanggal_mutasi`), isi `riwayat_mutasi.id_siswa`, hapus baris pengajuan.
+3. Penolakan hanya mengubah `riwayat_mutasi`. Job harian menghapus data pribadi 60 hari setelahnya: baris pengajuan, berkas pendukung, `alasan`, `sekolah_asal`, `no_surat_mutasi`, dan salinannya di `audit_log`.
+4. SKP (`preview-skp`, `approve-sign-skp`) hanya untuk `Keluar`; `Masuk` ditolak 422.
+5. Persetujuan Mandiri ditandai sesuai SRS Bab 10 poin 27.
+
+Response `GET /mutasi`, `GET /mutasi/{id}`, dan `GET /persetujuan/pending` memuat `siswa` (bila `id_siswa` terisi) atau `calon` (`nama_lengkap`, `nisn`, `id_rombel_tujuan`).
 
 ### 4.4 Kehadiran Guru & Siswa (Bab 9D, 9K, 9L)
 ```php
@@ -327,7 +339,7 @@ Dipetakan langsung dari service Tahap 1 (`FRONTEND.md` Bab 4-5) — setiap metho
 | Auth | — | `POST /login`, `POST /logout`, `GET /me` |
 | Siswa | `SiswaService` | `GET/POST /siswa`, `GET/PATCH /siswa/{id}` |
 | Keanggotaan | `KeanggotaanService`, kenaikan/pindah rombel | `POST /kenaikan-kelas/proses`, `POST /pindah-rombel`, `POST /pindah-rombel/{id}/approve`, `POST /pindah-rombel/{id}/reject` |
-| Mutasi | `MutasiService` | `POST /mutasi`, `POST /mutasi/{id}/approve`, `POST /mutasi/{id}/reject` |
+| Mutasi | `MutasiService`, `PersetujuanService` | `GET/POST /mutasi`, `GET /mutasi/{id}`, `POST /persetujuan/mutasi/{id}/setujui`, `POST /persetujuan/mutasi/{id}/tolak`, `GET /persetujuan/mutasi/{id}/preview-skp`, `POST /persetujuan/mutasi/{id}/approve-sign-skp` |
 | Jadwal | `JadwalService` | `GET/POST /jadwal` (validasi bentrok server-side wajib, jangan andalkan validasi client) |
 | Sesi & Presensi | `SesiTatapMukaService`, `AbsensiService` (read-only) | `GET /sesi?id_rombel=&tanggal=`, `POST /sesi/{id}/presensi`, `GET /presensi/rekap?id_rombel=&tanggal=` |
 | Izin Guru | `IzinGuruService` | `GET/POST /izin-guru` (Policy: hanya `isKepalaMadrasah`/`isAdminMadrasah`) |
@@ -405,6 +417,7 @@ Daftar ini adalah kumpulan aturan yang **berkali-kali diperbaiki lewat audit** d
 | 2026-08-12 | API Endpoints & Disambiguasi JTM | Pemisahan endpoint API antara `/api/v1/kepegawaian/kedisiplinan/rekap` ("Realisasi Kehadiran JTM") dan `/api/v1/akademik/jadwal/audit-jtm` ("JTM Terjadwal (Sertifikasi)"). | Menyesuaikan dengan SRS v2 Bab 10 Poin 22 untuk membedakan rasio kehadiran KBM vs beban mengajar TPG. |
 | 2026-08-12 | Arsitektur & Otorisasi / Contract Lock | Audit Traceability awal (task_09 & task_10) menyatakan konsistensi dasar. Kontrak siap dikembangkan untuk Tahap 2, meskipun audit berikutnya (Phase 2) mengidentifikasi beberapa gap endpoint rumpang (mutasi masuk, penutupan rombel, parameter BK, dan ignore berkas mutasi) yang harus diperbaiki. | Mempersiapkan tim pengembang untuk Tahap 2 sambil mengakui adanya drift endpoint transisional yang perlu diselesaikan. |
 | 2026-12-22 | Skema, Auth & Workflow | Kontrak di dokumen ini belum disesuaikan dengan ADR 0001, ADR 0002, dan SRS Bab 9Q-9U serta Bab 10 poin 22 dan 27-31. Jangan implementasikan bagian terkait sebelum disinkronkan. | Lihat `docs/adr/` dan SRS. |
+| 2026-12-23 | Skema & Workflow Mutasi | Kontrak mutasi disinkronkan dengan ADR 0002 (Bab 4.3, 7). | `docs/adr/0002-pengajuan-mutasi-masuk-terpisah-dari-siswa.md` |
 | 2026-08-15 | Integrasi Backend & Final DoD Verification | Implementasi seluruh 24 entitas model, migrasi PostgreSQL bersih, trait `BelongsToTenant`, PostgreSQL RLS `catatan_bk`, global `AuditObserver`, dan 16 automated tests hijau (100% Pass). Frontend `services/index.ts` berhasil terhubung live API. | Memenuhi seluruh kriteria Definition of Done (DoD) Bab 11 secara utuh dan terverifikasi tanpa regresi. |
 | 2026-08-31 | SSoT Consolidation | Otorisasi baru (ProfilMadrasahPolicy & TemplateSuratPolicy), default USE_MOCK aman, dekomposisi remaining-api.ts, dan audit endpoint mismatch (/pindah-rombel/massal di FE tidak ada di BE, /jadwal/konflik di BE tidak dipakai di FE). | Mematuhi instruksi task_23_KONSOLIDASI.md untuk menutup celah otorisasi, penertiban SSoT, dan audit rute. |
 
