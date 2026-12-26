@@ -217,8 +217,8 @@ export type RiwayatMutasi = {
   sekolah_asal: string | null;
   sekolah_tujuan: string | null;
   tanggal_mutasi: string;
-  no_surat_mutasi: string;
-  alasan: string;
+  no_surat_mutasi: string | null;
+  alasan: string | null; // null: data pengajuan ditolak sudah dihapus (ADR 0002)
   status_persetujuan: Exclude<StatusPersetujuan, "Tidak Perlu">;
   diajukan_oleh: string;
   disetujui_oleh: string | null;

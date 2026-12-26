@@ -114,7 +114,7 @@ export function MutasiRiwayatTable({
             header: "Alasan & Berkas",
             render: (m) => (
               <div className="flex flex-col text-xs max-w-[220px]">
-                <span className="truncate text-ink font-medium">{m.alasan}</span>
+                <span className="truncate text-ink font-medium">{m.alasan ?? "-"}</span>
                 <span className="text-[10px] text-muted font-mono">No: {m.no_surat_mutasi || "-"}</span>
                 {m.berkas_pendukung && m.berkas_pendukung.length > 0 && (
                   <div className="flex items-center gap-1 mt-1">

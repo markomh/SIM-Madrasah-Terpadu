@@ -14,8 +14,8 @@ const RiwayatMutasiSchema = z.object({
   sekolah_asal: z.string().nullable(),
   sekolah_tujuan: z.string().nullable(),
   tanggal_mutasi: z.string(),
-  no_surat_mutasi: z.string(),
-  alasan: z.string(),
+  no_surat_mutasi: z.string().nullable(),
+  alasan: z.string().nullable(),
   status_persetujuan: z.enum([
     "Menunggu Persetujuan",
     "Disetujui",
