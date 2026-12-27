@@ -42,7 +42,7 @@ export async function akhiriPenugasan(idPenugasan: string, tanggalSelesai: strin
       if (!masihKamad) {
         store.surat = store.surat.map((s) =>
           s.id_penandatangan === item.id_pegawai && s.status === "Menunggu TTD"
-            ? { ...s, status: "Draf", id_penandatangan: undefined }
+            ? { ...s, status: "Draf", id_penandatangan: null }
             : s,
         );
       }
