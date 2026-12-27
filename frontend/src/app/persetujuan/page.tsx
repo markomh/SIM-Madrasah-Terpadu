@@ -48,6 +48,10 @@ export default function PersetujuanPage() {
   const [info, setInfo] = useState<string | null>(null);
   const [batchAlert, setBatchAlert] = useState<BatchSummaryAlert | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [isBatchProcessing, setIsBatchProcessing] = useState(false);
+
   const [activeTab, setActiveTab] = useState<"all" | "pindah_rombel" | "mutasi" | "surat_dinas">("all");
   const [approvalDrawerOpen, setApprovalDrawerOpen] = useState<RiwayatMutasi | null>(null);
 
