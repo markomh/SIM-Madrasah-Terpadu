@@ -36,41 +36,23 @@ class SesiTatapMukaService
         ?string $jurnalMateri = null
     ): SesiTatapMuka {
         return DB::transaction(function () use ($jadwal, $tanggal, $idPegawaiPelaksana, $absensiSiswa, $jurnalMateri) {
-            $isGuruPengganti = $idPegawaiPelaksana !== $jadwal->id_pegawai;
+            $sesi = SesiTatapMuka::where('id_jadwal', $jadwal->id_jadwal)
+                ->whereDate('tanggal', $tanggal)
+                ->lockForUpdate()
+                ->first();
 
-            // Cari izin yang cocok (retroaktif atau H-1)
-            $izinTerkait = null;
-            if ($isGuruPengganti) {
-                $izinTerkait = IzinGuru::where('id_pegawai', $jadwal->id_pegawai)
-                    ->where('tanggal_izin', $tanggal)
-                    ->first();
+            // Input pertama mengunci catatan kehadiran guru (SRS Bab 10 poin 28).
+            // Setelahnya hanya Guru Pelaksana yang boleh mengisi jurnalnya (SRS Bab 9K).
+            if ($sesi?->waktu_input) {
+                if ($jurnalMateri !== null && $sesi->id_pegawai_pelaksana === $idPegawaiPelaksana) {
+                    $sesi->update(['jurnal_materi' => $jurnalMateri]);
+                }
+            } else {
+                $sesi ??= new SesiTatapMuka(['id_jadwal' => $jadwal->id_jadwal, 'tanggal' => $tanggal]);
+                $sesi->fill($this->catatanKehadiranGuru($jadwal, $tanggal, $idPegawaiPelaksana))
+                    ->fill(['jurnal_materi' => $jurnalMateri])
+                    ->save();
             }
-
-            $waktuInput = Carbon::now();
-            $jamMulai   = Carbon::parse($tanggal . ' ' . $jadwal->jam_mulai);
-            $toleransiMenit = 15; // Toleransi keterlambatan
-
-            // Hitung status_kehadiran_guru
-            $statusKehadiranGuru = $this->hitungStatusKehadiranGuru(
-                isGuruPengganti: $isGuruPengganti,
-                izinTerkait: $izinTerkait,
-                waktuInput: $waktuInput,
-                jamMulai: $jamMulai,
-                toleransiMenit: $toleransiMenit
-            );
-
-            // Buat atau update sesi tatap muka
-            $sesi = SesiTatapMuka::updateOrCreate(
-                ['id_jadwal' => $jadwal->id_jadwal, 'tanggal' => $tanggal],
-                [
-                    'id_pegawai_pelaksana'  => $idPegawaiPelaksana,
-                    'waktu_input'           => $waktuInput,
-                    'is_guru_pengganti'     => $isGuruPengganti,
-                    'id_izin_terkait'       => $izinTerkait?->id_izin,
-                    'jurnal_materi'         => $jurnalMateri,
-                    'status_kehadiran_guru' => $statusKehadiranGuru,
-                ]
-            );
 
             // Simpan absensi siswa (idempotent via updateOrCreate)
             foreach ($absensiSiswa as $item) {
@@ -86,6 +68,41 @@ class SesiTatapMukaService
 
             return $sesi;
         });
+    }
+
+    /** Catatan kehadiran guru yang ditetapkan sekali, saat presensi pertama. */
+    private function catatanKehadiranGuru(JadwalPelajaran $jadwal, string $tanggal, string $idPegawaiPelaksana): array
+    {
+        $isGuruPengganti = $idPegawaiPelaksana !== $jadwal->id_pegawai;
+
+        // Cari izin yang cocok (retroaktif atau H-1)
+        $izinTerkait = null;
+        if ($isGuruPengganti) {
+            $izinTerkait = IzinGuru::where('id_pegawai', $jadwal->id_pegawai)
+                ->where('tanggal_izin', $tanggal)
+                ->first();
+        }
+
+        $waktuInput = Carbon::now();
+        $jamMulai   = Carbon::parse($tanggal . ' ' . $jadwal->jam_mulai);
+        $toleransiMenit = 15; // Toleransi keterlambatan
+
+        // Hitung status_kehadiran_guru
+        $statusKehadiranGuru = $this->hitungStatusKehadiranGuru(
+            isGuruPengganti: $isGuruPengganti,
+            izinTerkait: $izinTerkait,
+            waktuInput: $waktuInput,
+            jamMulai: $jamMulai,
+            toleransiMenit: $toleransiMenit
+        );
+
+        return [
+            'id_pegawai_pelaksana'  => $idPegawaiPelaksana,
+            'waktu_input'           => $waktuInput,
+            'is_guru_pengganti'     => $isGuruPengganti,
+            'id_izin_terkait'       => $izinTerkait?->id_izin,
+            'status_kehadiran_guru' => $statusKehadiranGuru,
+        ];
     }
 
     private function hitungStatusKehadiranGuru(

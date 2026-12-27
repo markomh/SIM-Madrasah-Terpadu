@@ -64,40 +64,48 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
       const jadwal = store.jadwal.find(j => j.id_jadwal === sesi.id_jadwal);
       if (!jadwal) throw new Error("Jadwal tidak ditemukan");
 
-      sesi.id_pegawai_pelaksana = id_pegawai_pelaksana;
-      sesi.waktu_input = nowIso();
-      sesi.jurnal_materi = jurnal_materi;
-      
-      const isGuruPengganti = id_pegawai_pelaksana !== jadwal.id_pegawai;
-      sesi.is_guru_pengganti = isGuruPengganti;
-      
-      if (!isGuruPengganti) {
-        // Cek keterlambatan
-        const [jam, menit] = jadwal.jam_mulai.split(":").map(Number);
-        const waktuSeharusnya = new Date(sesi.tanggal);
-        waktuSeharusnya.setHours(jam, menit, 0, 0);
-        
-        const waktuInput = new Date(sesi.waktu_input);
-        const selisihMenit = (waktuInput.getTime() - waktuSeharusnya.getTime()) / 60000;
-        
-        if (selisihMenit > store.pengaturan.ambangToleransiTerlambatMenit) {
-          sesi.status_kehadiran_guru = "Terlambat";
-        } else {
-          sesi.status_kehadiran_guru = "Tepat Waktu";
+      // SRS Bab 10 poin 28: input pertama mengunci catatan kehadiran guru.
+      if (sesi.waktu_input) {
+        // Hanya Guru Pelaksana yang boleh mengisi jurnalnya (SRS Bab 9K).
+        if (jurnal_materi !== null && sesi.id_pegawai_pelaksana === id_pegawai_pelaksana) {
+          sesi.jurnal_materi = jurnal_materi;
         }
-        sesi.id_izin_terkait = null;
       } else {
-        // Cek izin guru
-        const izin = store.izinGuru.find(i => i.id_pegawai === jadwal.id_pegawai && i.tanggal_izin === sesi.tanggal);
-        if (izin) {
-          sesi.id_izin_terkait = izin.id_izin;
-          sesi.status_kehadiran_guru = "Digantikan Terjadwal";
-        } else {
+        sesi.id_pegawai_pelaksana = id_pegawai_pelaksana;
+        sesi.waktu_input = nowIso();
+        sesi.jurnal_materi = jurnal_materi;
+      
+        const isGuruPengganti = id_pegawai_pelaksana !== jadwal.id_pegawai;
+        sesi.is_guru_pengganti = isGuruPengganti;
+      
+        if (!isGuruPengganti) {
+          // Cek keterlambatan
+          const [jam, menit] = jadwal.jam_mulai.split(":").map(Number);
+          const waktuSeharusnya = new Date(sesi.tanggal);
+          waktuSeharusnya.setHours(jam, menit, 0, 0);
+        
+          const waktuInput = new Date(sesi.waktu_input);
+          const selisihMenit = (waktuInput.getTime() - waktuSeharusnya.getTime()) / 60000;
+        
+          if (selisihMenit > store.pengaturan.ambangToleransiTerlambatMenit) {
+            sesi.status_kehadiran_guru = "Terlambat";
+          } else {
+            sesi.status_kehadiran_guru = "Tepat Waktu";
+          }
           sesi.id_izin_terkait = null;
-          sesi.status_kehadiran_guru = "Digantikan Mendadak";
+        } else {
+          // Cek izin guru
+          const izin = store.izinGuru.find(i => i.id_pegawai === jadwal.id_pegawai && i.tanggal_izin === sesi.tanggal);
+          if (izin) {
+            sesi.id_izin_terkait = izin.id_izin;
+            sesi.status_kehadiran_guru = "Digantikan Terjadwal";
+          } else {
+            sesi.id_izin_terkait = null;
+            sesi.status_kehadiran_guru = "Digantikan Mendadak";
+          }
         }
       }
-      
+
       // Simpan absensi siswa
       for (const abs of absensiSiswa) {
         // Hapus absensi sebelumnya jika ada
