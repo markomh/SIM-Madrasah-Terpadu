@@ -38,6 +38,11 @@ class PersuratanService
             ->where('jenis_jabatan', 'Kepala Madrasah')
             ->first();
 
+        // Jabatan bisa berakhir setelah surat diajukan, jadi diperiksa lagi saat tanda tangan.
+        if (! $jabatanAktif) {
+            abort(422, 'Penandatangan tidak memiliki penugasan Kepala Madrasah yang aktif.');
+        }
+
         return DB::transaction(function () use ($surat, $penandatangan, $jabatanAktif) {
             $surat->forceFill([
                 'status'              => 'Diterbitkan',
@@ -47,7 +52,7 @@ class PersuratanService
                     'id_pegawai'  => $penandatangan->id_pegawai,
                     'nama'        => $penandatangan->nama_lengkap_gelar,
                     'nip'         => $penandatangan->nip,
-                    'jabatan'     => $jabatanAktif?->jenis_jabatan ?? 'Kepala Madrasah',
+                    'jabatan'     => $jabatanAktif->jenis_jabatan,
                     'tanggal_ttd' => Carbon::now()->toDateString(),
                 ],
             ])->save();

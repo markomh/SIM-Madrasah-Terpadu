@@ -18,11 +18,15 @@ function getSnapshotPenandatangan(storeState: DemoStore, id_penandatangan: strin
     (p: PenugasanJabatan) => p.id_pegawai === id_penandatangan && p.jenis_jabatan === "Kepala Madrasah" && p.status === "Aktif"
   );
 
+  if (!penugasan) {
+    throw new Error("Penandatangan tidak memiliki penugasan Kepala Madrasah yang aktif.");
+  }
+
   return {
     id_pegawai: id_penandatangan,
-    nama: kamad?.nama_lengkap_gelar ?? "Kepala Madrasah",
+    nama: kamad?.nama_lengkap_gelar ?? "—",
     nip: kamad?.nip ?? null,
-    jabatan: penugasan?.jenis_jabatan ?? "Kepala Madrasah",
+    jabatan: penugasan.jenis_jabatan,
     tanggal_ttd: todayIso(),
   };
 }
