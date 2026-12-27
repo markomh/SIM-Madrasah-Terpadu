@@ -65,16 +65,48 @@ class PenandatanganSahTest extends TestCase
         $this->surat($this->admin, 'aju-ttd', ['id_penandatangan' => $this->admin->id_pegawai])->assertStatus(422);
     }
 
-    public function test_jabatan_berakhir_setelah_diajukan_tidak_bisa_menandatangani(): void
+    public function test_jabatan_diakhiri_mengembalikan_surat_menunggu_ke_draf(): void
     {
         $this->ajukanKeKamad();
         $this->akhiriJabatanKamad();
 
+        $surat = $this->surat->fresh();
+        $this->assertSame('Draf', $surat->status);
+        $this->assertNull($surat->id_penandatangan);
+
+        // Kepala Madrasah baru dapat menerima pengajuan ulang dan menerbitkannya.
+        PenugasanJabatan::create([
+            'id_pegawai' => $this->admin->id_pegawai, 'jenis_jabatan' => 'Kepala Madrasah',
+            'id_tahun' => $this->jabatanKamad->id_tahun, 'tanggal_mulai' => '2026-12-01', 'status' => 'Aktif',
+        ]);
+        $this->surat($this->admin, 'aju-ttd', ['id_penandatangan' => $this->admin->id_pegawai])->assertOk();
+        $this->surat($this->admin, 'tandatangani')->assertOk();
+    }
+
+    public function test_surat_tetap_menunggu_bila_masih_punya_penugasan_kamad_lain(): void
+    {
+        $tahunLain = TahunAjaran::create([
+            'id_madrasah' => $this->surat->id_madrasah, 'nama_tahun' => '2027/2028', 'status_aktif' => false,
+        ]);
+        PenugasanJabatan::create([
+            'id_pegawai' => $this->kamad->id_pegawai, 'jenis_jabatan' => 'Kepala Madrasah',
+            'id_tahun' => $tahunLain->id_tahun, 'tanggal_mulai' => '2026-12-01', 'status' => 'Aktif',
+        ]);
+        $this->ajukanKeKamad();
+        $this->akhiriJabatanKamad();
+
+        $this->assertSame('Menunggu TTD', $this->surat->fresh()->status);
+    }
+
+    public function test_surat_yang_telanjur_macet_tetap_tidak_bisa_ditandatangani(): void
+    {
+        $this->ajukanKeKamad();
+        // Data lama: jabatan sudah berakhir tanpa surat dikembalikan ke Draf.
+        $this->jabatanKamad->update(['status' => 'Berakhir']);
+
         $this->surat($this->kamad, 'tandatangani')->assertStatus(422);
 
-        $surat = $this->surat->fresh();
-        $this->assertSame('Menunggu TTD', $surat->status);
-        $this->assertNull($surat->meta_penandatangan);
+        $this->assertNull($this->surat->fresh()->meta_penandatangan);
     }
 
     public function test_surat_terbit_tidak_berubah(): void

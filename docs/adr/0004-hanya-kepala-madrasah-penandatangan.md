@@ -7,4 +7,4 @@ Penandatangan surat hanya pegawai dengan penugasan **Kepala Madrasah** yang akti
 
 ## Consequences
 
-Surat "Menunggu TTD" yang ditujukan kepada Kepala Madrasah yang jabatannya berakhir tidak bisa diterbitkan. Nama cadangan pada profil madrasah tidak memberi hak tanda tangan.
+Saat penugasan Kepala Madrasah berakhir, surat "Menunggu TTD" yang ditujukan kepadanya dikembalikan ke "Draf" agar diajukan ulang. Nama cadangan pada profil madrasah tidak memberi hak tanda tangan.

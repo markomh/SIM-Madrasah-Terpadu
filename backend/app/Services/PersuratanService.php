@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Pegawai;
 use App\Models\ProfilMadrasah;
 use App\Models\Surat;
 use Carbon\Carbon;
@@ -76,5 +77,21 @@ class PersuratanService
         $tahun = Carbon::now()->year;
 
         return "421/" . str_pad($urutan, 3, '0', STR_PAD_LEFT) . "/{$kodeInstansi}/{$tahun}";
+    }
+
+    /**
+     * Surat yang menunggu tanda tangan mantan Kepala Madrasah dikembalikan ke Draf
+     * agar dapat diajukan ulang (ADR 0004).
+     */
+    public function kembalikanSuratMenungguKeDraf(Pegawai $pegawai): void
+    {
+        if ($pegawai->penugasanAktif()->where('jenis_jabatan', 'Kepala Madrasah')->exists()) {
+            return;
+        }
+
+        Surat::where('id_penandatangan', $pegawai->id_pegawai)
+            ->where('status', 'Menunggu TTD')
+            ->get()
+            ->each->update(['status' => 'Draf', 'id_penandatangan' => null]);
     }
 }
