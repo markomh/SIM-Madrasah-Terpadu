@@ -15,6 +15,7 @@ export type SesiTatapMuka = {
   is_guru_pengganti: boolean;       // read-only, dihitung sistem — jangan diinput manual di form
   id_izin_terkait: string | null;   // FK ke IzinGuru
   jurnal_materi: string | null;
+  alasan_input_admin?: string | null; // terisi = diinput oleh Admin atas nama guru
   status_kehadiran_guru: StatusKehadiranGuru; // read-only, dihitung sistem
 };
 

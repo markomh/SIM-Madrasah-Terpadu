@@ -53,13 +53,19 @@ class SesiTatapMukaController extends Controller
             abort(403, 'Akses ditolak: Hanya Pengajar, Guru, atau Admin Madrasah yang dapat mencatat sesi tatap muka.');
         }
 
+        $isAdmin = $this->accessService->isAdminMadrasah($user);
+
+        // Admin hanya boleh mengatasnamakan seorang guru (SRS Bab 10 poin 30).
+        $aturanPelaksana = Rule::exists('pegawai', 'id_pegawai')->where('id_madrasah', $user->id_madrasah);
+        if ($isAdmin && $request->input('id_pegawai_pelaksana') !== $user->id_pegawai) {
+            $aturanPelaksana->where('tugas_utama', 'Guru');
+        }
+
         $request->validate([
             'id_jadwal'             => 'required|exists:jadwal_pelajaran,id_jadwal',
             'tanggal'               => 'required|date',
-            'id_pegawai_pelaksana'  => [
-                'nullable',
-                Rule::exists('pegawai', 'id_pegawai')->where('id_madrasah', $user->id_madrasah),
-            ],
+            'id_pegawai_pelaksana'  => ['nullable', $aturanPelaksana],
+            'alasan_input_admin'    => 'nullable|string|max:1000',
             'absensi_siswa'         => 'required|array|min:1',
             'absensi_siswa.*.id_siswa' => 'required|exists:siswa,id_siswa',
             'absensi_siswa.*.status'   => 'required|in:Hadir,Sakit,Izin,Alpa',
@@ -69,7 +75,7 @@ class SesiTatapMukaController extends Controller
         $jadwal = JadwalPelajaran::findOrFail($request->id_jadwal);
 
         // Guru Pelaksana diambil dari akun login; hanya Admin Madrasah yang boleh memilih (SRS Bab 10 poin 30).
-        $idPelaksana = $this->accessService->isAdminMadrasah($user)
+        $idPelaksana = $isAdmin
             ? ($request->input('id_pegawai_pelaksana') ?? $user->id_pegawai)
             : $user->id_pegawai;
 
@@ -78,7 +84,9 @@ class SesiTatapMukaController extends Controller
             tanggal: $request->tanggal,
             idPegawaiPelaksana: $idPelaksana,
             absensiSiswa: $request->absensi_siswa,
-            jurnalMateri: $request->jurnal_materi
+            jurnalMateri: $request->jurnal_materi,
+            idPenginput: $user->id_pegawai,
+            alasanInputAdmin: $request->alasan_input_admin
         );
 
         return response()->json(['data' => $sesi->load(['jadwal', 'absensiSiswa'])], 201);

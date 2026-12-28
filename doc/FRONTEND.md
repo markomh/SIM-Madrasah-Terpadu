@@ -340,6 +340,8 @@ export type SesiTatapMuka = {
   is_guru_pengganti: boolean;       // read-only, dihitung sistem — jangan diinput manual di form
   id_izin_terkait: string | null;   // FK ke IzinGuru
   status_kehadiran_guru: StatusKehadiranGuru; // read-only, dihitung sistem
+  jurnal_materi: string | null;
+  alasan_input_admin?: string | null;   // terisi = diinput oleh Admin atas nama guru
 };
 
 export type SaluranPelaporan = "Langsung/Tatap Muka" | "WA Pribadi Kepala Madrasah" | "WA Group";
@@ -476,6 +478,8 @@ export interface AbsensiService {
 ```
 
 Satu-satunya cara menulis `AbsensiSiswa` adalah lewat `SesiTatapMukaService.catatPresensi()` (Bab 4 `types/kehadiran-guru.ts`), karena itulah yang sekaligus menghitung status kehadiran guru. Kalau `absensi.service.ts` punya method tulis, itu artinya ada jalur bypass yang melewati deteksi kehadiran guru — persis celah yang membuat data JTM/kedisiplinan tidak bisa diandalkan.
+
+**Input oleh Admin (SRS Bab 10 poin 30).** `catatPresensi(id_sesi, id_pegawai_pelaksana, absensi, jurnal_materi, inputAdmin?)`, dengan `inputAdmin = { id_penginput, alasan }` hanya diisi untuk Admin Madrasah; API mengirim `alasan` sebagai `alasan_input_admin`. Pada input pertama, Admin memilih Guru Pelaksana (bawaan: guru terjadwal) dan isian alasan wajib muncul bila pelaksana bukan dirinya. Tanda "Diinput oleh Admin" tampil di daftar sesi, header sesi, form, dan panel rekap (`diinput_admin`).
 
 **Simulasi latensi & error:** setiap fungsi mock wajib memberi delay acak 200–600ms dan sesekali (dapat diatur lewat flag) mengembalikan error tersimulasi, supaya UI *loading state* dan *error state* benar-benar dibangun dan diuji di Tahap 1 — bukan ditambahkan belakangan.
 
@@ -633,6 +637,7 @@ Sebelum agen melanjutkan ke modul berikutnya, pastikan:
 | 2026-08-17 | Audit Enterprise & Rekonsiliasi Kontrak | Audit Enterprise ([task_17.md](file:///d:/titip%20video%20hp%20Vivo/APLIKASI/Sim%20Madrasah/SIM-Madrasah-Terpadu/doc/task_17.md)): Menambahkan rute API backend rumpang (`GET/PUT /pengaturan`, `GET /jadwal/konflik`, `DELETE /ekstrakurikuler/{id}/anggota/{id_anggota}`), penyelarasan token design system FE (`primary`, `border`, `muted`), refactoring komponen UI primitif `<Button>`, dan pembakuan `StatusSurat` type safety. | Menghilangkan gap rute 404 pada mode `USE_MOCK=false`, menjamin 100% konsistensi visual design system, serta memperketat type safety. |
 | 2026-08-31 | SSoT Consolidation | Otorisasi baru (ProfilMadrasahPolicy & TemplateSuratPolicy), default USE_MOCK aman, dekomposisi remaining-api.ts, dan audit endpoint mismatch (/pindah-rombel/massal di FE tidak ada di BE, /jadwal/konflik di BE tidak dipakai di FE). | Mematuhi instruksi task_23_KONSOLIDASI.md untuk menutup celah otorisasi, penertiban SSoT, dan audit rute. |
 | 2026-12-23 | Kesiswaan / Mutasi | Tipe `RiwayatMutasi` dan sumber nama disesuaikan dengan ADR 0002. | `docs/adr/0002-pengajuan-mutasi-masuk-terpisah-dari-siswa.md` |
+| 2026-12-28 | Kehadiran / Input Admin | `alasan_input_admin`, parameter `inputAdmin`, dan `diinput_admin`; Admin Madrasah mendapat form presensi untuk semua rombel. | SRS Bab 10 poin 30. |
 
 ---
 

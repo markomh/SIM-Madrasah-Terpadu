@@ -7,6 +7,7 @@ use App\Models\JadwalPelajaran;
 use App\Models\Pegawai;
 use App\Models\SesiTatapMuka;
 use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,9 +34,13 @@ class SesiTatapMukaService
         string $tanggal,
         string $idPegawaiPelaksana,
         array $absensiSiswa, // [['id_siswa' => ..., 'status' => ...]]
-        ?string $jurnalMateri = null
+        ?string $jurnalMateri = null,
+        ?string $idPenginput = null,
+        ?string $alasanInputAdmin = null
     ): SesiTatapMuka {
-        return DB::transaction(function () use ($jadwal, $tanggal, $idPegawaiPelaksana, $absensiSiswa, $jurnalMateri) {
+        $idPenginput ??= $idPegawaiPelaksana;
+
+        return DB::transaction(function () use ($jadwal, $tanggal, $idPegawaiPelaksana, $absensiSiswa, $jurnalMateri, $idPenginput, $alasanInputAdmin) {
             $sesi = SesiTatapMuka::where('id_jadwal', $jadwal->id_jadwal)
                 ->whereDate('tanggal', $tanggal)
                 ->lockForUpdate()
@@ -44,13 +49,24 @@ class SesiTatapMukaService
             // Input pertama mengunci catatan kehadiran guru (SRS Bab 10 poin 28).
             // Setelahnya hanya Guru Pelaksana yang boleh mengisi jurnalnya (SRS Bab 9K).
             if ($sesi?->waktu_input) {
-                if ($jurnalMateri !== null && $sesi->id_pegawai_pelaksana === $idPegawaiPelaksana) {
+                if ($jurnalMateri !== null && $sesi->id_pegawai_pelaksana === $idPenginput) {
                     $sesi->update(['jurnal_materi' => $jurnalMateri]);
                 }
             } else {
+                // Input atas nama guru wajib beralasan dan ditandai (SRS Bab 10 poin 30).
+                $atasNama = $idPegawaiPelaksana !== $idPenginput;
+                if ($atasNama && blank($alasanInputAdmin)) {
+                    throw ValidationException::withMessages([
+                        'alasan_input_admin' => 'Alasan wajib diisi bila menginput atas nama guru.',
+                    ]);
+                }
+
                 $sesi ??= new SesiTatapMuka(['id_jadwal' => $jadwal->id_jadwal, 'tanggal' => $tanggal]);
                 $sesi->fill($this->catatanKehadiranGuru($jadwal, $tanggal, $idPegawaiPelaksana))
-                    ->fill(['jurnal_materi' => $jurnalMateri])
+                    ->fill([
+                        'jurnal_materi'      => $jurnalMateri,
+                        'alasan_input_admin' => $atasNama ? $alasanInputAdmin : null,
+                    ])
                     ->save();
             }
 
@@ -155,7 +171,7 @@ class SesiTatapMukaService
         ];
 
         $sesiList = SesiTatapMuka::with(['pegawaiPelaksana'])
-            ->where('tanggal', $tanggal)
+            ->whereDate('tanggal', $tanggal)
             ->get()
             ->keyBy('id_jadwal');
 
@@ -179,6 +195,7 @@ class SesiTatapMukaService
                 'nama_guru_seharusnya' => $jadwal->pegawai?->nama_lengkap_gelar ?? 'Unknown',
                 'nama_guru_pelaksana'  => $namaGuruPelaksana,
                 'status'                => $status,
+                'diinput_admin'         => $sesi?->alasan_input_admin !== null,
                 'mapel'                 => $jadwal->mataPelajaran?->nama_mapel ?? 'Unknown',
                 'rombel'                => $jadwal->rombel?->nama_rombel ?? 'Unknown',
             ];

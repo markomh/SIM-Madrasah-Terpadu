@@ -81,6 +81,12 @@ export function ActiveSessionHeader({
         </p>
       </div>
 
+      {sesi.alasan_input_admin && (
+        <p className="w-full max-w-md rounded-lg border border-amber/30 bg-amber-soft p-2 text-xs text-amber">
+          <strong>Diinput oleh Admin.</strong> Alasan: {sesi.alasan_input_admin}
+        </p>
+      )}
+
       <div className="w-full max-w-md space-y-2">
         <div className="flex justify-between text-xs font-semibold">
           <span className="text-muted">{jadwal.jam_mulai}</span>

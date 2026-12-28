@@ -172,6 +172,7 @@ Schema::create('sesi_tatap_muka', function (Blueprint $table) {
     $table->boolean('is_guru_pengganti')->default(false); // DIHITUNG sistem, tidak pernah diinput manual
     $table->foreignUuid('id_izin_terkait')->nullable()->constrained('izin_guru', 'id_izin');
     $table->text('jurnal_materi')->nullable();
+    $table->text('alasan_input_admin')->nullable(); // terisi = diinput Admin atas nama guru
     $table->enum('status_kehadiran_guru', ['Tepat Waktu', 'Terlambat', 'Digantikan Terjadwal', 'Digantikan Mendadak', 'Tidak Terlaksana'])->nullable();
     $table->timestamps();
     $table->unique(['id_jadwal', 'tanggal']); // satu sesi per jadwal per tanggal
@@ -203,6 +204,14 @@ Schema::create('izin_guru', function (Blueprint $table) {
 });
 ```
 **Logika `catatPresensi` (dari `sesi-tatap-muka.mock.ts` Tahap 1) wajib diporting persis** ke `SesiTatapMukaService` (backend, bukan controller langsung) — termasuk kalkulasi `is_guru_pengganti`, pencarian `izin_guru` yang cocok, dan penentuan `status_kehadiran_guru`. Rekonsiliasi retroaktif (`izin_guru` dibuat belakangan mengubah sesi lama dari "Digantikan Mendadak" → "Digantikan Terjadwal") **wajib** jadi bagian dari `IzinGuruService::create()`, bukan proses terpisah yang bisa lupa dijalankan.
+
+**Kontrak `POST /sesi-tatap-muka` (SRS Bab 10 poin 28 & 30).** Body: `id_jadwal`, `tanggal`, `absensi_siswa[]`, `jurnal_materi?`, `id_pegawai_pelaksana?`, `alasan_input_admin?`.
+1. Guru Pelaksana diambil dari akun login. `id_pegawai_pelaksana` dan `alasan_input_admin` dari selain Admin Madrasah diabaikan.
+2. Admin Madrasah boleh memilih pegawai dengan `tugas_utama` "Guru" di madrasahnya (422 bila bukan).
+3. Pada input pertama, bila pelaksana bukan akun login, `alasan_input_admin` wajib (422) dan disimpan. Sesi bertanda "diinput oleh Admin" bila kolom ini terisi.
+4. Input berikutnya adalah Koreksi Presensi: hanya status siswa yang berubah, alasan tidak diminta, dan `jurnal_materi` hanya diterima dari Guru Pelaksana yang login.
+
+`GET /sesi-tatap-muka/rekap-tanggal` memuat `diinput_admin` pada tiap `daftarDetail`.
 
 ### 4.5 Akademik Lanjutan (Bab 9M)
 `komponen_nilai`, `nilai_siswa` — sesuai SRS apa adanya. **Validasi `id_pegawai_penilai`** (SRS Bab 10 poin 17, diperbaiki Bab 8 dokumen ini) wajib di level `NilaiService`, bukan hanya Form Request — karena butuh query ke `jadwal_pelajaran`, bukan validasi field tunggal.
@@ -422,6 +431,7 @@ Daftar ini adalah kumpulan aturan yang **berkali-kali diperbaiki lewat audit** d
 | 2026-08-31 | SSoT Consolidation | Otorisasi baru (ProfilMadrasahPolicy & TemplateSuratPolicy), default USE_MOCK aman, dekomposisi remaining-api.ts, dan audit endpoint mismatch (/pindah-rombel/massal di FE tidak ada di BE, /jadwal/konflik di BE tidak dipakai di FE). | Mematuhi instruksi task_23_KONSOLIDASI.md untuk menutup celah otorisasi, penertiban SSoT, dan audit rute. |
 | 2026-12-27 | Persuratan | `POST /surat/{id}/tandatangani` mensyaratkan penugasan Kepala Madrasah aktif, `tolak` hanya untuk status "Menunggu TTD" (422). Mengakhiri penugasan Kepala Madrasah mengembalikan surat "Menunggu TTD"-nya ke "Draf". | `docs/adr/0004` |
 | 2026-12-28 | Kehadiran / Keterlambatan | `jam_mulai` dibaca dalam zona waktu `MADRASAH_TIMEZONE` (bawaan `Asia/Jakarta`), satu nilai untuk semua madrasah. | Jam server UTC, sehingga status "Tepat Waktu"/"Terlambat" salah. |
+| 2026-12-28 | Kehadiran / Input Admin | Kolom `alasan_input_admin` pada `sesi_tatap_muka`; alasan wajib bila Admin menginput atas nama guru. | SRS Bab 10 poin 30. |
 
 ---
 

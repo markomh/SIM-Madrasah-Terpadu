@@ -7,6 +7,7 @@ export type RekapKehadiranDetail = {
   status: string;
   mapel: string;
   rombel: string;
+  diinput_admin?: boolean;
 };
 
 export type RekapKedisiplinanGuru = {
@@ -21,13 +22,17 @@ export type RekapKedisiplinanGuru = {
   isFlagged: boolean;
 };
 
+/** Diisi hanya bila Admin Madrasah yang menginput (SRS Bab 10 poin 30). */
+export type InputAdmin = { id_penginput: string; alasan: string | null };
+
 export interface SesiTatapMukaService {
   getByRombelTanggal(id_rombel: string, tanggal: string): Promise<SesiTatapMuka[]>;
   catatPresensi(
     id_sesi: string,
     id_pegawai_pelaksana: string,
     absensiSiswa: Array<Omit<AbsensiSiswa, "id_absensi" | "tanggal" | "id_sesi">>,
-    jurnal_materi: string | null
+    jurnal_materi: string | null,
+    inputAdmin?: InputAdmin
   ): Promise<SesiTatapMuka>;
   getRekapTanggal(tanggal: string): Promise<{
     terjadwal: number;

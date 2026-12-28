@@ -30,6 +30,7 @@ interface PresensiSesiFormProps {
   selectedMapel?: MataPelajaran;
   tanggal: string;
   canAccess: boolean;
+  isAdmin?: boolean;
   onSuccess: (updatedSesi: SesiTatapMuka) => void;
 }
 
@@ -41,6 +42,7 @@ export function PresensiSesiForm({
   selectedMapel,
   tanggal,
   canAccess,
+  isAdmin = false,
   onSuccess,
 }: PresensiSesiFormProps) {
   const [students, setStudents] = useState<
@@ -50,6 +52,27 @@ export function PresensiSesiForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // SRS Bab 10 poin 30: Admin memilih Guru Pelaksana hanya pada input pertama.
+  const bisaPilihPelaksana = isAdmin && !selectedSesi.waktu_input;
+  const [daftarGuru, setDaftarGuru] = useState<Pegawai[]>([]);
+  const [idPelaksana, setIdPelaksana] = useState("");
+  const [alasan, setAlasan] = useState("");
+  const pelaksana = bisaPilihPelaksana ? idPelaksana : currentUser.id_pegawai;
+  const atasNama = bisaPilihPelaksana && pelaksana !== currentUser.id_pegawai;
+
+  useEffect(() => {
+    setIdPelaksana(selectedJadwal?.id_pegawai ?? "");
+    setAlasan("");
+  }, [selectedSesi.id_sesi, selectedJadwal?.id_pegawai]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    services.pegawai
+      .getAll()
+      .then((semua) => setDaftarGuru(semua.filter((p) => p.tugas_utama === "Guru")))
+      .catch((err: Error) => setError(err.message));
+  }, [isAdmin]);
 
   // Load students and session journal on selectedSesi changes
   useEffect(() => {
@@ -102,6 +125,14 @@ export function PresensiSesiForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSesi || !currentUser) return;
+    if (!pelaksana) {
+      setError("Pilih Guru Pelaksana.");
+      return;
+    }
+    if (atasNama && !alasan.trim()) {
+      setError("Alasan wajib diisi bila menginput atas nama guru.");
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -117,9 +148,10 @@ export function PresensiSesiForm({
 
       const updatedSesi = await services.sesiTatapMuka.catatPresensi(
         selectedSesi.id_sesi,
-        currentUser.id_pegawai,
+        pelaksana,
         absensiInput,
-        materiJurnal || null
+        materiJurnal || null,
+        isAdmin ? { id_penginput: currentUser.id_pegawai, alasan: atasNama ? alasan.trim() : null } : undefined
       );
 
       setSuccess(`Presensi berhasil disimpan! Status Kehadiran Guru: ${updatedSesi.status_kehadiran_guru}`);
@@ -179,6 +211,36 @@ export function PresensiSesiForm({
           <div className="flex items-center gap-2 rounded-lg bg-primary-soft p-3 text-xs font-semibold text-primary border border-primary/30">
             <CheckCircle2 size={16} />
             <span>{success}</span>
+          </div>
+        )}
+
+        {selectedSesi.alasan_input_admin && (
+          <div className="rounded-lg border border-amber/30 bg-amber-soft p-3 text-xs text-amber">
+            <strong>Diinput oleh Admin.</strong> Alasan: {selectedSesi.alasan_input_admin}
+          </div>
+        )}
+
+        {bisaPilihPelaksana && (
+          <div className="space-y-3 rounded-lg border border-border bg-paper p-3">
+            <Field label="Guru Pelaksana">
+              <select className={inputClass} value={idPelaksana} onChange={(e) => setIdPelaksana(e.target.value)}>
+                <option value="">— Pilih Guru —</option>
+                {daftarGuru.map((g) => (
+                  <option key={g.id_pegawai} value={g.id_pegawai}>
+                    {g.nama_lengkap_gelar}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {atasNama && (
+              <Textarea
+                label="Alasan input oleh Admin (wajib)"
+                className="min-h-[60px] py-2 text-xs"
+                maxLength={1000}
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+              />
+            )}
           </div>
         )}
 

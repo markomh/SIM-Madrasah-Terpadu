@@ -52,7 +52,7 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
     );
   },
 
-  async catatPresensi(id_sesi, id_pegawai_pelaksana, absensiSiswa, jurnal_materi) {
+  async catatPresensi(id_sesi, id_pegawai_pelaksana, absensiSiswa, jurnal_materi, inputAdmin) {
     maybeThrowSimulatedError();
     await simulateLatency();
     
@@ -67,10 +67,16 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
       // SRS Bab 10 poin 28: input pertama mengunci catatan kehadiran guru.
       if (sesi.waktu_input) {
         // Hanya Guru Pelaksana yang boleh mengisi jurnalnya (SRS Bab 9K).
-        if (jurnal_materi !== null && sesi.id_pegawai_pelaksana === id_pegawai_pelaksana) {
+        if (jurnal_materi !== null && sesi.id_pegawai_pelaksana === (inputAdmin?.id_penginput ?? id_pegawai_pelaksana)) {
           sesi.jurnal_materi = jurnal_materi;
         }
       } else {
+        // SRS Bab 10 poin 30: input atas nama guru wajib beralasan dan ditandai.
+        const atasNama = !!inputAdmin && inputAdmin.id_penginput !== id_pegawai_pelaksana;
+        const alasan = inputAdmin?.alasan?.trim();
+        if (atasNama && !alasan) throw new Error("Alasan wajib diisi bila menginput atas nama guru.");
+
+        sesi.alasan_input_admin = atasNama ? alasan : null;
         sesi.id_pegawai_pelaksana = id_pegawai_pelaksana;
         sesi.waktu_input = nowIso();
         sesi.jurnal_materi = jurnal_materi;
@@ -188,6 +194,7 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
         status,
         mapel: mapel?.nama_mapel ?? "Unknown",
         rombel: rombel?.nama_rombel ?? "Unknown",
+        diinput_admin: !!sesi?.alasan_input_admin,
       });
     }
     

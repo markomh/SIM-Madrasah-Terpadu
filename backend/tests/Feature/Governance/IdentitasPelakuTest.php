@@ -103,7 +103,9 @@ class IdentitasPelakuTest extends TestCase
 
     public function test_admin_boleh_memilih_guru_pelaksana(): void
     {
-        $this->presensi($this->admin, ['id_pegawai_pelaksana' => $this->guru->id_pegawai])->assertCreated();
+        $this->presensi($this->admin, [
+            'id_pegawai_pelaksana' => $this->guru->id_pegawai, 'alasan_input_admin' => 'Perangkat guru rusak',
+        ])->assertCreated();
 
         $this->assertSame($this->guru->id_pegawai, SesiTatapMuka::sole()->id_pegawai_pelaksana);
     }
