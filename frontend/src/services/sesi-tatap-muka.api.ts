@@ -19,7 +19,8 @@ export const sesiTatapMukaApi = {
     id_sesi: string,
     id_pegawai_pelaksana: string,
     absensiSiswa: Array<Omit<AbsensiSiswa, "id_absensi" | "tanggal" | "id_sesi">>,
-    jurnal_materi: string | null
+    jurnal_materi: string | null,
+    inputAdmin?: { id_penginput: string; alasan: string | null }
   ): Promise<SesiTatapMuka> => {
     const sesi = await sesiTatapMukaApi.getById(id_sesi);
     if (!sesi) throw new Error("Sesi tidak ditemukan");
@@ -33,6 +34,7 @@ export const sesiTatapMukaApi = {
         status: a.status,
       })),
       jurnal_materi: jurnal_materi ?? undefined,
+      alasan_input_admin: inputAdmin?.alasan ?? undefined,
     };
 
     return apiClient.post<SesiTatapMuka>("/sesi-tatap-muka", payload);
@@ -56,6 +58,7 @@ export const sesiTatapMukaApi = {
         status: string;
         mapel: string;
         rombel: string;
+        diinput_admin?: boolean;
       }>;
     }>(`/sesi-tatap-muka/rekap-tanggal?tanggal=${tanggal}`);
   },

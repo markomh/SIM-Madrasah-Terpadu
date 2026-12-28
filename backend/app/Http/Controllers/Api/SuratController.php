@@ -157,6 +157,11 @@ class SuratController extends Controller
             abort(403, 'Akses ditolak: Anda bukan penandatangan yang dituju untuk surat ini.');
         }
 
+        // Surat yang sudah diterbitkan adalah arsip legal (SRS Bab 9O).
+        if ($surat->status !== 'Menunggu TTD') {
+            return response()->json(['message' => 'Hanya surat dengan status "Menunggu TTD" yang dapat ditolak.'], 422);
+        }
+
         $surat->update(['status' => 'Ditolak']);
 
         return response()->json(['data' => $surat]);

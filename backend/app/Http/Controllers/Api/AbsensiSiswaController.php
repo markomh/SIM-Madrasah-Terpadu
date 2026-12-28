@@ -71,10 +71,12 @@ class AbsensiSiswaController extends Controller
         ]);
 
         foreach ($request->items as $item) {
-            AbsensiSiswa::updateOrCreate(
-                ['id_siswa' => $item['id_siswa'], 'id_sesi' => $request->id_sesi],
-                ['tanggal' => $request->tanggal, 'id_rombel' => $request->id_rombel, 'status' => $item['status']]
-            );
+            $absensi = AbsensiSiswa::firstOrNew(['id_siswa' => $item['id_siswa'], 'id_sesi' => $request->id_sesi]);
+            // Koreksi Presensi hanya mengubah status siswa (SRS Bab 10 poin 28).
+            if (! $absensi->exists) {
+                $absensi->fill(['tanggal' => $request->tanggal, 'id_rombel' => $request->id_rombel]);
+            }
+            $absensi->fill(['status' => $item['status']])->save();
         }
 
         return response()->json(['message' => 'Absensi siswa berhasil disimpan.']);

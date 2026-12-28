@@ -36,7 +36,7 @@ import { ActiveSessionHeader } from "@/components/presensi/ActiveSessionHeader";
 import { PresensiSesiForm } from "@/components/presensi/PresensiSesiForm";
 
 function PresensiSiswaContent() {
-  const { currentUser, rombelList, jadwalList } = useAuth();
+  const { currentUser, rombelList, jadwalList, penugasanList } = useAuth();
   const { version, bump } = useDataVersion();
   const { selectedSemester } = useTahunAjaran();
   const searchParams = useSearchParams();
@@ -65,7 +65,8 @@ function PresensiSiswaContent() {
 
   const isPengajar = currentUser ? isPengajarAktif(currentUser.id_pegawai, jadwalList) : false;
   const isWK = currentUser ? isWaliKelas(currentUser.id_pegawai, rombelList) : false;
-  const canAccess = isPengajar || isWK;
+  const isAdmin = isAdminMadrasah(currentUser.id_pegawai, penugasanList);
+  const canAccess = isPengajar || isWK || isAdmin;
 
   useEffect(() => {
     if (!currentUser) return;
@@ -78,7 +79,7 @@ function PresensiSiswaContent() {
         allJadwal.filter((j) => j.id_pegawai === currentUser.id_pegawai).map((j) => j.id_rombel)
       );
       const allowed = allRombel.filter(
-        (r) => r.id_wali_kelas === currentUser.id_pegawai || myJadwalRombelIds.has(r.id_rombel)
+        (r) => isAdmin || r.id_wali_kelas === currentUser.id_pegawai || myJadwalRombelIds.has(r.id_rombel)
       );
       setRombels(allowed);
       setJadwals(allJadwal);
@@ -88,7 +89,7 @@ function PresensiSiswaContent() {
         setSelectedRombel(initRombel || allowed[0].id_rombel);
       }
     });
-  }, [currentUser, initRombel]);
+  }, [currentUser, initRombel, isAdmin]);
 
   useEffect(() => {
     if (selectedRombel && tanggal) {
@@ -243,6 +244,7 @@ function PresensiSiswaContent() {
                         </div>
                         <div className="text-[11px] text-muted mt-2 border-t border-border/50 pt-1.5 flex justify-between items-center">
                           <span>Guru: {s.status_kehadiran_guru}</span>
+                          {s.alasan_input_admin && <span className="font-bold text-amber">Diinput oleh Admin</span>}
                           {s.waktu_input && (
                             <span>
                               Input:{" "}
@@ -308,6 +310,7 @@ function PresensiSiswaContent() {
                   selectedMapel={selectedMapel}
                   tanggal={tanggal}
                   canAccess={canAccess}
+                  isAdmin={isAdmin}
                   onSuccess={(updatedSesi) => {
                     setIsEditing(false);
                     setSelectedSesi(updatedSesi);
@@ -320,6 +323,8 @@ function PresensiSiswaContent() {
               )}
             </>
           )}
+          {/* Admin yang tidak mengajar tetap melihat pemantauan sesi. */}
+          {isAdmin && !isPengajar && !isWK && <SupervisoryRekapPanel tanggal={tanggal} />}
         </div>
       </div>
     </AppShell>

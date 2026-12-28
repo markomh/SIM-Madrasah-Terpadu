@@ -34,6 +34,18 @@ export async function akhiriPenugasan(idPenugasan: string, tanggalSelesai: strin
     if (item) {
       item.status = "Berakhir";
       item.tanggal_selesai = tanggalSelesai;
+
+      // ADR 0004: surat yang menunggu tanda tangan mantan Kepala Madrasah kembali ke Draf.
+      const masihKamad = store.penugasanJabatan.some(
+        (p) => p.id_pegawai === item.id_pegawai && p.jenis_jabatan === "Kepala Madrasah" && p.status === "Aktif",
+      );
+      if (!masihKamad) {
+        store.surat = store.surat.map((s) =>
+          s.id_penandatangan === item.id_pegawai && s.status === "Menunggu TTD"
+            ? { ...s, status: "Draf", id_penandatangan: null }
+            : s,
+        );
+      }
     }
   });
 }

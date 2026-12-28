@@ -103,7 +103,7 @@ export function SuratPreview({ surat, profil, kamadAktif }: Props) {
     ? {
       nama: surat.meta_penandatangan?.nama ?? "—",
       nip: surat.meta_penandatangan?.nip ?? profil.nip_kepala_madrasah ?? null,
-      jabatan: surat.meta_penandatangan?.jabatan ?? "Kepala Madrasah",
+      jabatan: surat.meta_penandatangan?.jabatan ?? "—",
       tanggal: surat.meta_penandatangan?.tanggal_ttd ?? surat.tanggal_surat,
     }
     : {

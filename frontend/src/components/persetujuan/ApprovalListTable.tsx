@@ -35,9 +35,9 @@ interface ApprovalListTableProps {
   isBatchProcessing: boolean;
   onToggleItemSelect: (key: string) => void;
   onApprovePindah: (idAnggota: string, key: string) => Promise<void>;
-  onRejectPindah: (idAnggota: string, key: string) => Promise<void>;
+  onRejectPindah: (idAnggota: string, key: string) => void;
   onApproveMutasi: (idMutasi: string, key: string) => Promise<void>;
-  onRejectMutasi: (idMutasi: string, key: string) => Promise<void>;
+  onRejectMutasi: (idMutasi: string, key: string) => void;
   onApproveSurat: (idSurat: string, key: string) => Promise<void>;
   onRejectSurat: (idSurat: string, key: string) => Promise<void>;
   onOpenSKDrawer: (mutasi: any) => void;

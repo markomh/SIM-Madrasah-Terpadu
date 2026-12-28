@@ -16,7 +16,7 @@ class SesiTatapMuka extends Model
 
     protected $fillable = [
         'id_jadwal', 'tanggal', 'id_pegawai_pelaksana', 'waktu_input',
-        'is_guru_pengganti', 'id_izin_terkait', 'jurnal_materi', 'status_kehadiran_guru',
+        'is_guru_pengganti', 'id_izin_terkait', 'jurnal_materi', 'status_kehadiran_guru', 'alasan_input_admin',
     ];
 
     protected $casts = [

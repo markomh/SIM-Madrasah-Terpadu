@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Enums\JenisJabatan;
 use App\Models\PenugasanJabatan;
+use App\Services\PersuratanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * PenugasanJabatanController
@@ -80,12 +82,15 @@ class PenugasanJabatanController extends Controller
         return response()->json(['data' => $penugasan->load(['pegawai', 'tahunAjaran'])], 201);
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(string $id, PersuratanService $persuratan): JsonResponse
     {
         $penugasan = PenugasanJabatan::whereHas('pegawai')->findOrFail($id);
         $this->authorize('delete', $penugasan);
 
-        $penugasan->update(['status' => 'Berakhir', 'tanggal_selesai' => now()->toDateString()]);
+        DB::transaction(function () use ($penugasan, $persuratan) {
+            $penugasan->update(['status' => 'Berakhir', 'tanggal_selesai' => now()->toDateString()]);
+            $persuratan->kembalikanSuratMenungguKeDraf($penugasan->pegawai);
+        });
 
         return response()->json(['message' => 'Penugasan jabatan diakhiri.']);
     }

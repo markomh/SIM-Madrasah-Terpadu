@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Zona waktu jam pelajaran (jadwal). Satu nilai untuk semua madrasah: WIB, WITA, atau WIT.
+    'zona_waktu_madrasah' => env('MADRASAH_TIMEZONE', 'Asia/Jakarta'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

@@ -39,6 +39,7 @@ type RekapData = {
     status: string;
     mapel: string;
     rombel: string;
+    diinput_admin?: boolean;
   }>;
 };
 
@@ -189,7 +190,12 @@ export function SupervisoryRekapPanel({ tanggal }: SupervisoryRekapPanelProps) {
                       <td className="p-3 font-bold text-ink">{detail.rombel}</td>
                       <td className="p-3 font-medium text-ink">{detail.mapel}</td>
                       <td className="p-3 text-muted">{detail.nama_guru_seharusnya}</td>
-                      <td className="p-3 text-muted">{detail.nama_guru_pelaksana ?? "—"}</td>
+                      <td className="p-3 text-muted">
+                        {detail.nama_guru_pelaksana ?? "—"}
+                        {detail.diinput_admin && (
+                          <span className="block text-[10px] font-bold text-amber">Diinput oleh Admin</span>
+                        )}
+                      </td>
                       <td className="p-3">{statusBadge}</td>
                       <td className="p-3 text-right">
                         {detail.status === "Tidak Terlaksana" && (
