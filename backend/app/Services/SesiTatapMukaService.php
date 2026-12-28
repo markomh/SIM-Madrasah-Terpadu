@@ -84,7 +84,8 @@ class SesiTatapMukaService
         }
 
         $waktuInput = Carbon::now();
-        $jamMulai   = Carbon::parse($tanggal . ' ' . $jadwal->jam_mulai);
+        // jam_mulai adalah jam setempat, sedangkan jam server UTC.
+        $jamMulai   = Carbon::parse($tanggal . ' ' . $jadwal->jam_mulai, config('app.zona_waktu_madrasah'));
         $toleransiMenit = 15; // Toleransi keterlambatan
 
         // Hitung status_kehadiran_guru
@@ -118,7 +119,7 @@ class SesiTatapMukaService
                 : 'Digantikan Mendadak';
         }
 
-        return $waktuInput->diffInMinutes($jamMulai, false) <= $toleransiMenit
+        return $waktuInput->lte($jamMulai->copy()->addMinutes($toleransiMenit))
             ? 'Tepat Waktu'
             : 'Terlambat';
     }

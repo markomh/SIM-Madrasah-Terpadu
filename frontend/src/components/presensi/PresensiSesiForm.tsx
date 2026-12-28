@@ -53,6 +53,10 @@ export function PresensiSesiForm({
 
   // Load students and session journal on selectedSesi changes
   useEffect(() => {
+    // Buang daftar sesi sebelumnya agar tidak tersimpan ke sesi yang baru dipilih.
+    let dibatalkan = false;
+    setStudents([]);
+
     if (selectedSesi) {
       setMateriJurnal(selectedSesi.jurnal_materi ?? "");
       setSuccess(null);
@@ -61,8 +65,15 @@ export function PresensiSesiForm({
       Promise.all([
         services.keanggotaan.getAnggotaAktif({ id_rombel: selectedRombel }),
         services.siswa.getAll(),
+        services.absensi.getRekapHarian(selectedRombel, tanggal),
       ])
-        .then(([anggota, allSiswa]) => {
+        .then(([anggota, allSiswa, absensiHariIni]) => {
+          if (dibatalkan) return;
+          const tersimpan = new Map(
+            absensiHariIni
+              .filter((a: AbsensiSiswa) => a.id_sesi === selectedSesi.id_sesi)
+              .map((a: AbsensiSiswa) => [a.id_siswa, a]),
+          );
           const activeIds = anggota.map((a: AnggotaRombel) => a.id_siswa);
           const rombelSiswa = allSiswa.filter((s: Siswa) => activeIds.includes(s.id_siswa));
 
@@ -71,17 +82,22 @@ export function PresensiSesiForm({
               id_siswa: s.id_siswa,
               nama: s.nama_lengkap,
               nisn: s.nisn,
-              status: "Hadir",
-              catatan: "",
+              status: tersimpan.get(s.id_siswa)?.status ?? "Hadir",
+              catatan: tersimpan.get(s.id_siswa)?.catatan ?? "",
             }))
           );
         })
-        .catch((err: Error) => setError(err.message));
+        .catch((err: Error) => {
+          if (!dibatalkan) setError(err.message);
+        });
     } else {
-      setStudents([]);
       setMateriJurnal("");
     }
-  }, [selectedSesi, selectedRombel]);
+
+    return () => {
+      dibatalkan = true;
+    };
+  }, [selectedSesi, selectedRombel, tanggal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

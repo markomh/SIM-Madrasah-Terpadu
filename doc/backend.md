@@ -421,6 +421,7 @@ Daftar ini adalah kumpulan aturan yang **berkali-kali diperbaiki lewat audit** d
 | 2026-08-15 | Integrasi Backend & Final DoD Verification | Implementasi seluruh 24 entitas model, migrasi PostgreSQL bersih, trait `BelongsToTenant`, PostgreSQL RLS `catatan_bk`, global `AuditObserver`, dan 16 automated tests hijau (100% Pass). Frontend `services/index.ts` berhasil terhubung live API. | Memenuhi seluruh kriteria Definition of Done (DoD) Bab 11 secara utuh dan terverifikasi tanpa regresi. |
 | 2026-08-31 | SSoT Consolidation | Otorisasi baru (ProfilMadrasahPolicy & TemplateSuratPolicy), default USE_MOCK aman, dekomposisi remaining-api.ts, dan audit endpoint mismatch (/pindah-rombel/massal di FE tidak ada di BE, /jadwal/konflik di BE tidak dipakai di FE). | Mematuhi instruksi task_23_KONSOLIDASI.md untuk menutup celah otorisasi, penertiban SSoT, dan audit rute. |
 | 2026-12-27 | Persuratan | `POST /surat/{id}/tandatangani` mensyaratkan penugasan Kepala Madrasah aktif, `tolak` hanya untuk status "Menunggu TTD" (422). Mengakhiri penugasan Kepala Madrasah mengembalikan surat "Menunggu TTD"-nya ke "Draf". | `docs/adr/0004` |
+| 2026-12-28 | Kehadiran / Keterlambatan | `jam_mulai` dibaca dalam zona waktu `MADRASAH_TIMEZONE` (bawaan `Asia/Jakarta`), satu nilai untuk semua madrasah. | Jam server UTC, sehingga status "Tepat Waktu"/"Terlambat" salah. |
 
 ---
 

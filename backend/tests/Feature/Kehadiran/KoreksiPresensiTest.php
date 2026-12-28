@@ -16,6 +16,7 @@ use App\Models\TahunAjaran;
 use App\Models\TingkatPendidikan;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** SRS Bab 10 poin 28 — Koreksi Presensi tidak mengubah catatan kehadiran guru. */
@@ -145,9 +146,10 @@ class KoreksiPresensiTest extends TestCase
         ]))->assertCreated();
     }
 
+    /** Jam setempat madrasah (WIB); jam server tetap UTC seperti di produksi. */
     private function pada(string $jam): void
     {
-        $this->travelTo(Carbon::parse(self::TANGGAL.' '.$jam));
+        $this->travelTo(Carbon::parse(self::TANGGAL.' '.$jam, 'Asia/Jakarta')->utc());
     }
 
     private function catatanGuru(): array
@@ -241,5 +243,24 @@ class KoreksiPresensiTest extends TestCase
         $this->catat($this->guruUtama, 'Sakit');
 
         $this->assertEquals($direkonsiliasi, $this->catatanGuru());
+    }
+
+    public static function jamInput(): array
+    {
+        return [
+            'sebelum jam mulai' => ['07:20', 'Tepat Waktu'],
+            'tepat di batas toleransi' => ['07:45', 'Tepat Waktu'],
+            'semenit lewat toleransi' => ['07:46', 'Terlambat'],
+            'jauh sesudahnya' => ['10:00', 'Terlambat'],
+        ];
+    }
+
+    #[DataProvider('jamInput')]
+    public function test_keterlambatan_dihitung_dari_jam_setempat(string $jam, string $status): void
+    {
+        $this->pada($jam);
+        $this->catat($this->guruUtama, 'Hadir');
+
+        $this->assertSame($status, $this->catatanGuru()['status_kehadiran_guru']);
     }
 }
