@@ -22,7 +22,7 @@ class HariLibur extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
     ];
 
     protected static function boot(): void

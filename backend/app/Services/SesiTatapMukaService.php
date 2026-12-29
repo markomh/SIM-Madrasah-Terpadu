@@ -160,10 +160,19 @@ class SesiTatapMukaService
         ];
         $dayName = $dayMap[$dateObj->dayOfWeek] ?? 'Senin';
 
-        $jadwalHariIni = JadwalPelajaran::whereHas('rombel')
-            ->with(['rombel', 'mataPelajaran', 'pegawai'])
-            ->where('hari', $dayName)
-            ->get();
+        // jadwal_pelajaran tidak punya scope tenant sendiri: whereHas('rombel') yang membatasinya.
+        $tanggalIso = $dateObj->toDateString();
+        $jadwalHariIni = HariLibur::whereDate('tanggal', $tanggalIso)->exists()
+            ? collect()
+            : JadwalPelajaran::with(['rombel.tahunAjaran', 'mataPelajaran', 'pegawai'])
+                ->whereHas('rombel')
+                ->where('hari', $dayName)
+                ->get()
+                ->filter(function (JadwalPelajaran $jadwal) use ($tanggalIso) {
+                    [$mulai, $selesai] = $this->rentangSemester($jadwal);
+
+                    return $tanggalIso >= $mulai && $tanggalIso <= $selesai;
+                });
 
         $result = [
             'terjadwal'    => $jadwalHariIni->count(),
@@ -328,8 +337,7 @@ class SesiTatapMukaService
     }
 
     /**
-     * ASUMSI (belum tertulis di SRS): tahun ajaran "2026/2027" berjalan Juli–Juni,
-     * Ganjil = Juli–Desember, Genap = Januari–Juni.
+     * Rentang tanggal semester sebuah jadwal (SRS Bab 10 poin 16).
      *
      * @return array{0: string, 1: string}
      */

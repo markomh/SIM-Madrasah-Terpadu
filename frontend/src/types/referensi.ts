@@ -28,6 +28,5 @@ export type Rombel = {
 export type HariLibur = {
   id_libur: string;
   tanggal: string;
-  nama: string;
-  id_tahun: string;
+  keterangan: string;
 };

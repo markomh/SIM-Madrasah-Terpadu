@@ -149,4 +149,42 @@ class RekapSesiTerjadwalTest extends TestCase
 
         $this->assertSame(5, $this->rekap()['totalSesi']);
     }
+
+    private function rekapHarian(string $tanggal): array
+    {
+        return $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/v1/sesi-tatap-muka/rekap-tanggal?tanggal=' . $tanggal)->assertOk()->json('data');
+    }
+
+    public function test_rekap_harian_kosong_pada_hari_libur(): void
+    {
+        HariLibur::create([
+            'id_madrasah' => $this->madrasah->id_madrasah, 'tanggal' => '2026-08-17', 'keterangan' => 'HUT RI',
+        ]);
+
+        $this->assertSame(1, $this->rekapHarian('2026-08-10')['terjadwal']);
+        $this->assertSame(0, $this->rekapHarian('2026-08-17')['terjadwal']);
+    }
+
+    public function test_rekap_harian_hanya_memuat_jadwal_semester_berjalan(): void
+    {
+        $this->assertSame(0, $this->rekapHarian('2027-01-04')['terjadwal']);
+    }
+
+    public function test_rekap_harian_tidak_memuat_jadwal_madrasah_lain(): void
+    {
+        $lain = Pegawai::factory()->create(['id_madrasah' => Madrasah::factory()->create()->id_madrasah]);
+        $this->jabatan($lain, 'Admin Madrasah'); // penugasan_jabatan menempel pada pegawai madrasah lain
+        $data = $this->actingAs($lain, 'sanctum')
+            ->getJson('/api/v1/sesi-tatap-muka/rekap-tanggal?tanggal=2026-08-10');
+
+        $data->assertOk()->assertJsonPath('data.terjadwal', 0);
+    }
+
+    public function test_tanggal_hari_libur_dikirim_tanpa_jam(): void
+    {
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/v1/referensi/hari-libur', ['tanggal' => '2026-08-17', 'keterangan' => 'HUT RI'])
+            ->assertCreated()->assertJsonPath('data.tanggal', '2026-08-17');
+    }
 }

@@ -1,9 +1,51 @@
 import type { SesiTatapMuka, AbsensiSiswa, StatusKehadiranGuru } from "@/types";
 import type { SesiTatapMukaService, RekapKehadiranDetail } from "./sesi-tatap-muka.service";
 import { mutateStore, loadStore, createId, maybeThrowSimulatedError, simulateLatency, nowIso } from "./store";
-import { isKepalaMadrasah, isPembinaBk } from "@/lib/access";
+import { isKepalaMadrasah } from "@/lib/access";
 
 const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+type Store = ReturnType<typeof loadStore>;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const isoLokal = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const isLibur = (store: Store, tanggal: string) => store.hariLibur.some((h) => h.tanggal === tanggal);
+
+/** Jadwal berlaku sepanjang semesternya (SRS Bab 10 poin 16). */
+function berlakuPada(store: Store, jadwal: Store["jadwal"][number], tanggal: string) {
+  const rombel = store.rombel.find((r) => r.id_rombel === jadwal.id_rombel);
+  const tahun = store.tahunAjaran.find((t) => t.id_tahun === rombel?.id_tahun);
+  if (!tahun) return false;
+  const awal = parseInt(tahun.nama_tahun, 10);
+  return jadwal.semester === "Ganjil"
+    ? tanggal >= `${awal}-07-01` && tanggal <= `${awal}-12-31`
+    : tanggal >= `${awal + 1}-01-01` && tanggal <= `${awal + 1}-06-30`;
+}
+
+/** Sama dengan sesiTerjadwal di backend: slot sampai waktu berjalan, tanpa hari libur. */
+function sesiTerjadwal(store: Store, jadwalGuru: Store["jadwal"], bulan: string) {
+  const [year, month] = bulan.split("-").map(Number);
+  const sekarang = new Date();
+  const slot: { tanggal: string; sesi?: SesiTatapMuka }[] = [];
+
+  for (const jadwal of jadwalGuru) {
+    for (let d = new Date(year, month - 1, 1); d.getMonth() === month - 1; d.setDate(d.getDate() + 1)) {
+      const tanggal = isoLokal(d);
+      if (isLibur(store, tanggal)) continue;
+
+      const sesi = store.sesiTatapMuka.find(
+        (s) => s.id_jadwal === jadwal.id_jadwal && s.tanggal === tanggal && s.waktu_input
+      );
+      const terjadwal =
+        dayNames[d.getDay()] === jadwal.hari &&
+        berlakuPada(store, jadwal, tanggal) &&
+        new Date(`${tanggal}T${jadwal.jam_selesai}`) <= sekarang;
+
+      if (terjadwal || sesi) slot.push({ tanggal, sesi });
+    }
+  }
+  return slot;
+}
 
 export const sesiTatapMukaMock: SesiTatapMukaService = {
   async getByRombelTanggal(id_rombel, tanggal) {
@@ -155,7 +197,9 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
     const dayName = dayNames[dateObj.getDay()];
     
     // Cari semua jadwal di hari ini
-    const jadwalHariIni = store.jadwal.filter(j => j.hari === dayName);
+    const jadwalHariIni = isLibur(store, tanggal)
+      ? []
+      : store.jadwal.filter(j => j.hari === dayName && berlakuPada(store, j, tanggal));
     
     const result = {
       terjadwal: jadwalHariIni.length,
@@ -205,62 +249,48 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
     maybeThrowSimulatedError();
     await simulateLatency();
     const store = loadStore();
-    
-    const gurus = store.pegawai.filter(p => {
-      if (p.tugas_utama !== "Guru") return false;
-      
-      // 1. Pengecualian Kepala Madrasah (SRS Bab 10 poin 15 / Permendikbud 6/2018 Pasal 15)
-      if (isKepalaMadrasah(p.id_pegawai, store.penugasanJabatan)) {
-        return false;
-      }
-      
-      // 2. Guru BK: hanya dievaluasi jika memiliki jadwal mengajar mapel
-      if (isPembinaBk(p.id_pegawai, store.plottingBk || [])) {
-        const hasJadwal = store.jadwal.some(j => j.id_pegawai === p.id_pegawai);
-        if (!hasJadwal) return false;
-      }
 
-      return true;
-    });
-    
-    return gurus.map(guru => {
+    return store.pegawai.flatMap(guru => {
+      // Guru BK tanpa jadwal mengajar tidak dievaluasi (SRS Bab 10 poin 15).
       const jadwalGuru = store.jadwal.filter(j => j.id_pegawai === guru.id_pegawai);
-      const sesiBulanIni = store.sesiTatapMuka.filter(s =>
-        jadwalGuru.some(j => j.id_jadwal === s.id_jadwal) &&
-        s.tanggal.startsWith(bulan)
+      if (jadwalGuru.length === 0) return [];
+
+      // Pengecualian Kepala Madrasah berlaku pada rentang penugasannya.
+      const masaKamad = store.penugasanJabatan.filter(
+        p => p.id_pegawai === guru.id_pegawai && p.jenis_jabatan === "Kepala Madrasah"
       );
-
-      let tepatWaktu = 0;
-      let terlambat = 0;
-      let digantikanTerjadwal = 0;
-      let digantikanMendadakBulanIni = 0;
-
-      for (const s of sesiBulanIni) {
-        if (s.status_kehadiran_guru === "Tepat Waktu") tepatWaktu++;
-        else if (s.status_kehadiran_guru === "Terlambat") terlambat++;
-        else if (s.status_kehadiran_guru === "Digantikan Terjadwal") digantikanTerjadwal++;
-        else if (s.status_kehadiran_guru === "Digantikan Mendadak") digantikanMendadakBulanIni++;
+      const slot = sesiTerjadwal(store, jadwalGuru, bulan);
+      const ditagih = slot.filter(s => !masaKamad.some(p =>
+        p.tanggal_mulai <= s.tanggal &&
+        (p.tanggal_selesai ? p.tanggal_selesai >= s.tanggal : p.status === "Aktif")
+      ));
+      if (ditagih.length === 0 && (slot.length > 0 || isKepalaMadrasah(guru.id_pegawai, store.penugasanJabatan))) {
+        return [];
       }
 
-      const sesiTerpenuhi = tepatWaktu + terlambat;
-      
-      const realisasiJtmPersen = sesiBulanIni.length > 0
-        ? Math.round((sesiTerpenuhi / sesiBulanIni.length) * 100)
-        : 0;
+      const hitung = (status: StatusKehadiranGuru) =>
+        ditagih.filter(s => s.sesi?.status_kehadiran_guru === status).length;
+      const tepatWaktu = hitung("Tepat Waktu");
+      const terlambat = hitung("Terlambat");
+      const digantikanMendadakBulanIni = hitung("Digantikan Mendadak");
+      const totalSesi = ditagih.length;
+      const realisasiJtmPersen = totalSesi > 0
+        ? Math.round(((tepatWaktu + terlambat) / totalSesi) * 1000) / 10
+        : 100;
 
-      const isFlagged = digantikanMendadakBulanIni >= store.pengaturan.ambangFlagDigantikanMendadak;
-
-      return {
+      return [{
         id_pegawai: guru.id_pegawai,
         nama: guru.nama_lengkap_gelar,
         tepatWaktu,
         terlambat,
-        digantikanTerjadwal,
+        digantikanTerjadwal: hitung("Digantikan Terjadwal"),
         digantikanMendadakBulanIni,
-        totalSesi: sesiBulanIni.length,
+        totalSesi,
         realisasiJtmPersen,
-        isFlagged,
-      };
+        isFlagged:
+          (totalSesi > 0 && realisasiJtmPersen < 80) ||
+          digantikanMendadakBulanIni >= store.pengaturan.ambangFlagDigantikanMendadak,
+      }];
     });
   }
 };

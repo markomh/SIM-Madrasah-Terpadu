@@ -231,6 +231,27 @@ export default function ReferensiPage() {
     }
   };
 
+  const [isAddLiburOpen, setIsAddLiburOpen] = useState(false);
+  const [tanggalLibur, setTanggalLibur] = useState("");
+  const [keteranganLibur, setKeteranganLibur] = useState("");
+  const [submittingLibur, setSubmittingLibur] = useState(false);
+
+  const handleAddLibur = async () => {
+    if (!tanggalLibur || !keteranganLibur.trim()) return;
+    setSubmittingLibur(true);
+    try {
+      await services.referensi.createHariLibur({ tanggal: tanggalLibur, keterangan: keteranganLibur.trim() });
+      setTanggalLibur("");
+      setKeteranganLibur("");
+      setIsAddLiburOpen(false);
+      bump();
+    } catch {
+      alert("Gagal menambahkan hari libur");
+    } finally {
+      setSubmittingLibur(false);
+    }
+  };
+
   const handleDeleteMapel = (id: string) => {
     if (confirm("Apakah Anda yakin ingin menghapus mata pelajaran ini dari katalog?")) {
       setKuotaMapelList((prev) => prev.filter((k) => k.id !== id));
@@ -636,6 +657,11 @@ export default function ReferensiPage() {
                 <p className="text-xs text-gray-500 mt-0.5">
                   Tambah tanggal libur nasional, libur keagamaan, atau kegiatan khusus madrasah.
                 </p>
+                {canManage && (
+                  <Button variant="primary" className="mt-3" onClick={() => setIsAddLiburOpen(true)}>
+                    Tambah Hari Libur
+                  </Button>
+                )}
               </div>
 
               <div className="p-4 overflow-x-auto">
@@ -657,7 +683,7 @@ export default function ReferensiPage() {
                       libur.map((l) => (
                         <tr key={l.id_libur} className="hover:bg-gray-50/70 transition-colors">
                           <td className="px-4 py-3.5 font-mono text-xs font-bold text-gray-900">{l.tanggal}</td>
-                          <td className="px-4 py-3.5 text-gray-800 font-medium">{l.nama}</td>
+                          <td className="px-4 py-3.5 text-gray-800 font-medium">{l.keterangan}</td>
                         </tr>
                       ))
                     )}
@@ -723,6 +749,38 @@ export default function ReferensiPage() {
             type="number"
             value={newKuotaJtm}
             onChange={(e) => setNewKuotaJtm(Number(e.target.value))}
+          />
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={isAddLiburOpen}
+        onClose={() => setIsAddLiburOpen(false)}
+        title="Tambah Hari Libur"
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setIsAddLiburOpen(false)}>
+              Batal
+            </Button>
+            <Button
+              variant="primary"
+              loading={submittingLibur}
+              disabled={!tanggalLibur || !keteranganLibur.trim()}
+              onClick={handleAddLibur}
+            >
+              Simpan Hari Libur
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Input label="Tanggal" type="date" value={tanggalLibur} onChange={(e) => setTanggalLibur(e.target.value)} />
+          <Input
+            label="Keterangan"
+            placeholder="mis. Hari Kemerdekaan RI"
+            value={keteranganLibur}
+            onChange={(e) => setKeteranganLibur(e.target.value)}
           />
         </div>
       </Modal>

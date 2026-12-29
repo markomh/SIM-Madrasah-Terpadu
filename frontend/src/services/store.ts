@@ -28,7 +28,7 @@ import type {
   PlottingBKTIK,
 } from "@/types";
 
-export const STORAGE_KEY = "sim-madrasah-demo-store-v7";
+export const STORAGE_KEY = "sim-madrasah-demo-store-v8";
 export const SIMULATE_ERROR_KEY = "sim-madrasah-simulate-error";
 
 export type DemoStore = {
@@ -492,8 +492,8 @@ function buildSeed(): DemoStore {
   ];
 
   const hariLibur: HariLibur[] = [
-    { id_libur: "hl_1", tanggal: "2026-08-17", nama: "Hari Kemerdekaan RI", id_tahun: "ta_2627" },
-    { id_libur: "hl_2", tanggal: "2026-09-16", nama: "Maulid Nabi Muhammad SAW", id_tahun: "ta_2627" },
+    { id_libur: "hl_1", tanggal: "2026-08-17", keterangan: "Hari Kemerdekaan RI" },
+    { id_libur: "hl_2", tanggal: "2026-09-16", keterangan: "Maulid Nabi Muhammad SAW" },
   ];
 
   const pemetaanKenaikan: PemetaanKenaikan[] = [];
