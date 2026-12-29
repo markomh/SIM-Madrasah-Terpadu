@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\HariLibur;
 use App\Models\IzinGuru;
 use App\Models\JadwalPelajaran;
 use App\Models\Pegawai;
 use App\Models\SesiTatapMuka;
 use Carbon\Carbon;
+use Carbon\CarbonPeriod;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 
@@ -220,41 +223,47 @@ class SesiTatapMukaService
         $year = $parsedBulan->year;
         $month = $parsedBulan->month;
 
-        // Ambil semua pegawai yang punya jadwal mengajar di bulan ini
-        $pegawaiList = Pegawai::with(['penugasanAktif', 'jadwalMengajar'])
+        $pegawaiList = Pegawai::with(['penugasanAktif', 'penugasanJabatan', 'jadwalMengajar.rombel.tahunAjaran'])
             ->whereHas('jadwalMengajar')
             ->get();
 
-        // Bulk load semua sesi tatap muka untuk bulan ini dalam 1 query saja (eliminasi N+1)
-        $allSesiBulanIni = SesiTatapMuka::with('jadwal')
-            ->whereYear('tanggal', $year)
+        $libur = HariLibur::whereYear('tanggal', $year)
             ->whereMonth('tanggal', $month)
             ->get()
-            ->groupBy(fn ($s) => $s->jadwal?->id_pegawai);
+            ->mapWithKeys(fn ($h) => [$h->tanggal->toDateString() => true]);
+
+        // Bulk load semua sesi tatap muka untuk bulan ini dalam 1 query saja (eliminasi N+1)
+        $allSesiBulanIni = SesiTatapMuka::whereIn('id_jadwal', $pegawaiList->flatMap->jadwalMengajar->pluck('id_jadwal'))
+            ->whereYear('tanggal', $year)
+            ->whereMonth('tanggal', $month)
+            ->whereNotNull('waktu_input')
+            ->get()
+            ->groupBy('id_jadwal');
 
         $rekap = [];
         foreach ($pegawaiList as $pegawai) {
-            // Pengecualian: Kepala Madrasah
-            $isKamad = $pegawai->penugasanAktif
-                ->where('jenis_jabatan', 'Kepala Madrasah')
-                ->isNotEmpty();
-            if ($isKamad) {
+            // Guru BK tanpa jadwal mengajar sudah tersaring oleh whereHas di atas;
+            // Guru BK yang mengajar dihitung seperti guru lain (SRS Bab 10 poin 15).
+            $slot = $this->sesiTerjadwal($pegawai->jadwalMengajar, $parsedBulan, $libur, $allSesiBulanIni);
+
+            // Pengecualian Kepala Madrasah berlaku pada rentang penugasannya.
+            $masaKamad = $pegawai->penugasanJabatan->where('jenis_jabatan', 'Kepala Madrasah');
+            $ditagih = $slot->reject(fn (array $s) => $masaKamad->contains(
+                fn ($p) => $p->tanggal_mulai->toDateString() <= $s['tanggal']
+                    && ($p->tanggal_selesai === null
+                        ? $p->status === 'Aktif'
+                        : $p->tanggal_selesai->toDateString() >= $s['tanggal'])
+            ));
+
+            $sedangKamad = $pegawai->penugasanAktif->contains('jenis_jabatan', 'Kepala Madrasah');
+            if ($ditagih->isEmpty() && ($slot->isNotEmpty() || $sedangKamad)) {
                 continue;
             }
 
-            // Pengecualian: Guru BK murni (non-pengajar — tidak punya jadwal_pelajaran)
-            $isGuruBk = $pegawai->penugasanAktif
-                ->where('jenis_jabatan', 'Guru BK')
-                ->isNotEmpty();
-            $isPengajar = $pegawai->jadwalMengajar->isNotEmpty();
-            if ($isGuruBk && ! $isPengajar) {
-                continue;
-            }
+            // Slot tanpa input tidak punya sesi: masuk pembagi sebagai Tidak Terlaksana.
+            $totalSesi = $ditagih->count();
+            $sesiBulanIni = $ditagih->pluck('sesi')->filter();
 
-            // Ambil sesi bulan ini dari koleksi in-memory
-            $sesiBulanIni = $allSesiBulanIni->get($pegawai->id_pegawai, collect());
-
-            $totalSesi = $sesiBulanIni->count();
             $tepatWaktu = $sesiBulanIni->where('status_kehadiran_guru', 'Tepat Waktu')->count();
             $terlambat = $sesiBulanIni->where('status_kehadiran_guru', 'Terlambat')->count();
             $digantikanTerjadwal = $sesiBulanIni->where('status_kehadiran_guru', 'Digantikan Terjadwal')->count();
@@ -279,5 +288,57 @@ class SesiTatapMukaService
         }
 
         return $rekap;
+    }
+
+    /**
+     * Seluruh slot sesi satu guru dalam satu bulan sampai waktu berjalan, tanpa hari libur.
+     * Sesi yang sudah diinput selalu ikut, walau harinya di luar jadwal saat ini.
+     *
+     * @return Collection<int, array{tanggal: string, sesi: ?SesiTatapMuka}>
+     */
+    private function sesiTerjadwal(Collection $jadwalList, Carbon $bulan, Collection $libur, Collection $sesiPerJadwal): Collection
+    {
+        $namaHari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $zona = config('app.zona_waktu_madrasah');
+        $sekarang = Carbon::now($zona);
+        $slot = collect();
+
+        foreach ($jadwalList as $jadwal) {
+            $sesi = $sesiPerJadwal->get($jadwal->id_jadwal, collect())
+                ->keyBy(fn ($s) => $s->tanggal->toDateString());
+            [$mulai, $selesai] = $this->rentangSemester($jadwal);
+
+            foreach (CarbonPeriod::create($bulan->copy()->startOfMonth(), $bulan->copy()->endOfMonth()->startOfDay()) as $hari) {
+                $tanggal = $hari->toDateString();
+                if ($libur->has($tanggal)) {
+                    continue;
+                }
+
+                $terjadwal = $namaHari[$hari->dayOfWeek] === $jadwal->hari
+                    && $tanggal >= $mulai && $tanggal <= $selesai
+                    && Carbon::parse($tanggal . ' ' . $jadwal->jam_selesai, $zona)->lte($sekarang);
+
+                if ($terjadwal || $sesi->has($tanggal)) {
+                    $slot->push(['tanggal' => $tanggal, 'sesi' => $sesi->get($tanggal)]);
+                }
+            }
+        }
+
+        return $slot;
+    }
+
+    /**
+     * ASUMSI (belum tertulis di SRS): tahun ajaran "2026/2027" berjalan Juli–Juni,
+     * Ganjil = Juli–Desember, Genap = Januari–Juni.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function rentangSemester(JadwalPelajaran $jadwal): array
+    {
+        $awal = (int) $jadwal->rombel->tahunAjaran->nama_tahun;
+
+        return $jadwal->semester === 'Ganjil'
+            ? ["{$awal}-07-01", "{$awal}-12-31"]
+            : [($awal + 1) . '-01-01', ($awal + 1) . '-06-30'];
     }
 }
