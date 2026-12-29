@@ -95,7 +95,7 @@ export const PERMISSION_REGISTRY: Record<PermissionKey, {
     uiClass: "shared",
   },
   "akademik.submit_batch_attendance": {
-    roles: ["Admin", "Kamad", "Wali Kelas", "is_pengajar_aktif"],
+    roles: ["Admin", "Kamad", "Wali Kelas", "is_pengajar_aktif", "Guru"],
     makerChecker: null,
     uiClass: "shared",
   },

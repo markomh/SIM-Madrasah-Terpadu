@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AbsensiSiswa;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 use App\Services\PegawaiAccessService;
 
@@ -41,6 +42,7 @@ class AbsensiSiswaController extends Controller
     public function storeBatch(Request $request): JsonResponse
     {
         $user = auth()->user();
+
         if (! $this->accessService->isAdminOrKamad($user)) {
             $idSesi = $request->input('id_sesi');
             if (! $idSesi) {
@@ -59,14 +61,17 @@ class AbsensiSiswaController extends Controller
             if (! $isWali && ! $isPengajar) {
                 abort(403, 'Akses ditolak: Anda bukan pengajar atau wali kelas untuk sesi ini.');
             }
+        } elseif ($request->filled('id_sesi')) {
+            // Jabatan Admin/Kamad hanya berlaku untuk sesi madrasahnya sendiri.
+            \App\Models\SesiTatapMuka::whereHas('jadwal.rombel')->findOrFail($request->id_sesi);
         }
 
         $request->validate([
             'id_sesi'   => 'required|exists:sesi_tatap_muka,id_sesi',
-            'id_rombel' => 'required|exists:rombel,id_rombel',
+            'id_rombel' => ['required', Rule::exists('rombel', 'id_rombel')->where('id_madrasah', $user->id_madrasah)],
             'tanggal'   => 'required|date',
             'items'     => 'required|array|min:1',
-            'items.*.id_siswa' => 'required|exists:siswa,id_siswa',
+            'items.*.id_siswa' => ['required', Rule::exists('siswa', 'id_siswa')->where('id_madrasah', $user->id_madrasah)],
             'items.*.status'   => 'required|in:Hadir,Sakit,Izin,Alpa',
         ]);
 

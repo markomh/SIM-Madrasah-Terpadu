@@ -140,6 +140,12 @@ class PegawaiAccessService
         return $pegawai->jadwalMengajar()->exists();
     }
 
+    /** Siapa yang boleh mencatat presensi sesi mana pun di madrasahnya (SRS Bab 10 poin 13 & 30). */
+    public function canCatatPresensi(Pegawai $pegawai): bool
+    {
+        return $pegawai->tugas_utama === 'Guru' || $this->isAdminMadrasah($pegawai);
+    }
+
     // ============================================================
     // Composite: Kepala Madrasah ATAU Admin Madrasah
     // ============================================================

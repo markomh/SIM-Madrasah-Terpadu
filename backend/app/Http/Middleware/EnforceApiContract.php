@@ -95,8 +95,9 @@ class EnforceApiContract
                 // Yang berhak CRUD jadwal: Admin, Kamad
                 return $this->accessService->isAdminOrKamad($user);
             }
-            // Read (GET) jadwal: Admin, Kamad, Wali Kelas, isPengajarAktif
-            return $this->accessService->isAdminOrKamad($user) || 
+            // Read (GET) jadwal: Admin, Kamad, Wali Kelas, isPengajarAktif, dan semua guru (calon pengganti)
+            return $this->accessService->canCatatPresensi($user) ||
+                   $this->accessService->isAdminOrKamad($user) || 
                    $this->accessService->isWaliKelas($user) || 
                    $this->accessService->isPengajarAktif($user);
         }
@@ -187,11 +188,11 @@ class EnforceApiContract
         // 19. Sesi Tatap Muka / Rekap (M12) — Guru, Wali Kelas, Admin/Kamad
         if (str_starts_with($path, 'sesi-tatap-muka')) {
             if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'])) {
-                return $this->accessService->isAdminOrKamad($user) ||
-                       $this->accessService->isPengajarAktif($user);
+                return $this->accessService->canCatatPresensi($user);
             }
-            // Read (rekap, index): Admin/Kamad, Wali Kelas, atau Pengajar
-            return $this->accessService->isAdminOrKamad($user) ||
+            // Read (rekap, index): Guru, Admin/Kamad, Wali Kelas, atau Pengajar
+            return $this->accessService->canCatatPresensi($user) ||
+                   $this->accessService->isAdminOrKamad($user) ||
                    $this->accessService->isWaliKelas($user) ||
                    $this->accessService->isPengajarAktif($user);
         }

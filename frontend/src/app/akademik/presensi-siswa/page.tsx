@@ -66,7 +66,9 @@ function PresensiSiswaContent() {
   const isPengajar = currentUser ? isPengajarAktif(currentUser.id_pegawai, jadwalList) : false;
   const isWK = currentUser ? isWaliKelas(currentUser.id_pegawai, rombelList) : false;
   const isAdmin = isAdminMadrasah(currentUser.id_pegawai, penugasanList);
-  const canAccess = isPengajar || isWK || isAdmin;
+  // Guru mana pun boleh mencatat sesi mana pun sebagai pengganti (SRS Bab 10 poin 13).
+  const bisaCatat = currentUser.tugas_utama === "Guru" || isAdmin;
+  const canAccess = bisaCatat;
 
   useEffect(() => {
     if (!currentUser) return;
@@ -78,9 +80,12 @@ function PresensiSiswaContent() {
       const myJadwalRombelIds = new Set(
         allJadwal.filter((j) => j.id_pegawai === currentUser.id_pegawai).map((j) => j.id_rombel)
       );
-      const allowed = allRombel.filter(
-        (r) => isAdmin || r.id_wali_kelas === currentUser.id_pegawai || myJadwalRombelIds.has(r.id_rombel)
-      );
+      const milikSendiri = (r: Rombel) =>
+        r.id_wali_kelas === currentUser.id_pegawai || myJadwalRombelIds.has(r.id_rombel);
+      // Rombel sendiri di urutan atas; rombel lain tetap bisa dipilih untuk menggantikan.
+      const allowed = allRombel
+        .filter((r) => bisaCatat || milikSendiri(r))
+        .sort((x, y) => Number(milikSendiri(y)) - Number(milikSendiri(x)));
       setRombels(allowed);
       setJadwals(allJadwal);
       setMapels(allMapel);
@@ -89,7 +94,7 @@ function PresensiSiswaContent() {
         setSelectedRombel(initRombel || allowed[0].id_rombel);
       }
     });
-  }, [currentUser, initRombel, isAdmin]);
+  }, [currentUser, initRombel, bisaCatat]);
 
   useEffect(() => {
     if (selectedRombel && tanggal) {

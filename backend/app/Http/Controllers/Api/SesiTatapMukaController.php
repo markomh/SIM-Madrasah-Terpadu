@@ -21,10 +21,11 @@ class SesiTatapMukaController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = SesiTatapMuka::with(['jadwal.rombel', 'jadwal.mataPelajaran', 'pegawaiPelaksana', 'izinTerkait']);
+        $query = SesiTatapMuka::whereHas('jadwal.rombel')
+            ->with(['jadwal.rombel', 'jadwal.mataPelajaran', 'pegawaiPelaksana', 'izinTerkait']);
 
         if ($request->has('tanggal')) {
-            $query->where('tanggal', $request->tanggal);
+            $query->whereDate('tanggal', $request->tanggal);
         }
 
         return response()->json(['data' => $query->orderBy('created_at', 'desc')->get()]);
@@ -40,7 +41,8 @@ class SesiTatapMukaController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $sesi = SesiTatapMuka::with(['jadwal.rombel', 'jadwal.mataPelajaran', 'pegawaiPelaksana', 'absensiSiswa.siswa'])
+        $sesi = SesiTatapMuka::whereHas('jadwal.rombel')
+            ->with(['jadwal.rombel', 'jadwal.mataPelajaran', 'pegawaiPelaksana', 'absensiSiswa.siswa'])
             ->findOrFail($id);
 
         return response()->json(['data' => $sesi]);
@@ -49,8 +51,8 @@ class SesiTatapMukaController extends Controller
     public function store(Request $request): JsonResponse
     {
         $user = auth()->user();
-        if (! $this->accessService->isPengajarAktif($user) && ! $this->accessService->isAdminMadrasah($user) && $user?->tugas_utama !== 'Guru') {
-            abort(403, 'Akses ditolak: Hanya Pengajar, Guru, atau Admin Madrasah yang dapat mencatat sesi tatap muka.');
+        if (! $this->accessService->canCatatPresensi($user)) {
+            abort(403, 'Akses ditolak: Hanya Guru atau Admin Madrasah yang dapat mencatat sesi tatap muka.');
         }
 
         $isAdmin = $this->accessService->isAdminMadrasah($user);
@@ -67,12 +69,13 @@ class SesiTatapMukaController extends Controller
             'id_pegawai_pelaksana'  => ['nullable', $aturanPelaksana],
             'alasan_input_admin'    => 'nullable|string|max:1000',
             'absensi_siswa'         => 'required|array|min:1',
-            'absensi_siswa.*.id_siswa' => 'required|exists:siswa,id_siswa',
+            'absensi_siswa.*.id_siswa' => ['required', Rule::exists('siswa', 'id_siswa')->where('id_madrasah', $user->id_madrasah)],
             'absensi_siswa.*.status'   => 'required|in:Hadir,Sakit,Izin,Alpa',
             'jurnal_materi'         => 'nullable|string',
         ]);
 
-        $jadwal = JadwalPelajaran::findOrFail($request->id_jadwal);
+        // JadwalPelajaran tidak punya scope tenant; batasi lewat rombel.
+        $jadwal = JadwalPelajaran::whereHas('rombel')->findOrFail($request->id_jadwal);
 
         // Guru Pelaksana diambil dari akun login; hanya Admin Madrasah yang boleh memilih (SRS Bab 10 poin 30).
         $idPelaksana = $isAdmin

@@ -95,7 +95,7 @@ class SesiTatapMukaService
         $izinTerkait = null;
         if ($isGuruPengganti) {
             $izinTerkait = IzinGuru::where('id_pegawai', $jadwal->id_pegawai)
-                ->where('tanggal_izin', $tanggal)
+                ->whereDate('tanggal_izin', $tanggal)
                 ->first();
         }
 
@@ -157,7 +157,8 @@ class SesiTatapMukaService
         ];
         $dayName = $dayMap[$dateObj->dayOfWeek] ?? 'Senin';
 
-        $jadwalHariIni = JadwalPelajaran::with(['rombel', 'mataPelajaran', 'pegawai'])
+        $jadwalHariIni = JadwalPelajaran::whereHas('rombel')
+            ->with(['rombel', 'mataPelajaran', 'pegawai'])
             ->where('hari', $dayName)
             ->get();
 

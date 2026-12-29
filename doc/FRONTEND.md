@@ -481,6 +481,8 @@ Satu-satunya cara menulis `AbsensiSiswa` adalah lewat `SesiTatapMukaService.cata
 
 **Input oleh Admin (SRS Bab 10 poin 30).** `catatPresensi(id_sesi, id_pegawai_pelaksana, absensi, jurnal_materi, inputAdmin?)`, dengan `inputAdmin = { id_penginput, alasan }` hanya diisi untuk Admin Madrasah; API mengirim `alasan` sebagai `alasan_input_admin`. Pada input pertama, Admin memilih Guru Pelaksana (bawaan: guru terjadwal) dan isian alasan wajib muncul bila pelaksana bukan dirinya. Tanda "Diinput oleh Admin" tampil di daftar sesi, header sesi, form, dan panel rekap (`diinput_admin`).
 
+**Guru pengganti (SRS Bab 10 poin 13).** `akademik.submit_batch_attendance` juga diberikan kepada semua pegawai dengan `tugas_utama` "Guru". Di layar presensi, Guru dan Admin dapat memilih semua rombel; rombel sendiri tampil lebih dulu.
+
 **Simulasi latensi & error:** setiap fungsi mock wajib memberi delay acak 200–600ms dan sesekali (dapat diatur lewat flag) mengembalikan error tersimulasi, supaya UI *loading state* dan *error state* benar-benar dibangun dan diuji di Tahap 1 — bukan ditambahkan belakangan.
 
 ---
@@ -638,6 +640,7 @@ Sebelum agen melanjutkan ke modul berikutnya, pastikan:
 | 2026-08-31 | SSoT Consolidation | Otorisasi baru (ProfilMadrasahPolicy & TemplateSuratPolicy), default USE_MOCK aman, dekomposisi remaining-api.ts, dan audit endpoint mismatch (/pindah-rombel/massal di FE tidak ada di BE, /jadwal/konflik di BE tidak dipakai di FE). | Mematuhi instruksi task_23_KONSOLIDASI.md untuk menutup celah otorisasi, penertiban SSoT, dan audit rute. |
 | 2026-12-23 | Kesiswaan / Mutasi | Tipe `RiwayatMutasi` dan sumber nama disesuaikan dengan ADR 0002. | `docs/adr/0002-pengajuan-mutasi-masuk-terpisah-dari-siswa.md` |
 | 2026-12-28 | Kehadiran / Input Admin | `alasan_input_admin`, parameter `inputAdmin`, dan `diinput_admin`; Admin Madrasah mendapat form presensi untuk semua rombel. | SRS Bab 10 poin 30. |
+| 2026-12-29 | Kehadiran / Guru Pengganti | Menu dan form presensi terbuka untuk semua Guru, tanpa syarat punya jadwal. | SRS Bab 10 poin 13. |
 
 ---
 

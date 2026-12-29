@@ -38,8 +38,10 @@ export function usePermission(key: PermissionKey): boolean {
     case "kesiswaan.submit_pindah_rombel_request":
     case "kesiswaan.submit_mutasi":
       return admin || ops || kamad || wali || bk;
-    case "akademik.view_crud_jadwal":
     case "akademik.submit_batch_attendance":
+      // SRS Bab 10 poin 13: semua guru bisa menjadi pengganti, punya jadwal atau tidak.
+      return admin || kamad || wali || pengajar || user.tugas_utama === "Guru";
+    case "akademik.view_crud_jadwal":
     case "akademik.input_nilai":
       return admin || kamad || wali || pengajar;
     case "kepegawaian.crud_pegawai_hr_nik_data_":

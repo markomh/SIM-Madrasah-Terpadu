@@ -211,6 +211,8 @@ Schema::create('izin_guru', function (Blueprint $table) {
 3. Pada input pertama, bila pelaksana bukan akun login, `alasan_input_admin` wajib (422) dan disimpan. Sesi bertanda "diinput oleh Admin" bila kolom ini terisi.
 4. Input berikutnya adalah Koreksi Presensi: hanya status siswa yang berubah, alasan tidak diminta, dan `jurnal_materi` hanya diterima dari Guru Pelaksana yang login.
 
+**Hak akses presensi (SRS Bab 10 poin 13).** Yang boleh mencatat: pegawai dengan `tugas_utama` "Guru" (punya jadwal atau tidak) atau Admin Madrasah, hanya untuk jadwal dan siswa madrasahnya. Guru juga boleh membaca jadwal dan sesi madrasahnya. `is_guru_pengganti` dan izin terkait dihitung server.
+
 `GET /sesi-tatap-muka/rekap-tanggal` memuat `diinput_admin` pada tiap `daftarDetail`.
 
 ### 4.5 Akademik Lanjutan (Bab 9M)
@@ -432,6 +434,7 @@ Daftar ini adalah kumpulan aturan yang **berkali-kali diperbaiki lewat audit** d
 | 2026-12-27 | Persuratan | `POST /surat/{id}/tandatangani` mensyaratkan penugasan Kepala Madrasah aktif, `tolak` hanya untuk status "Menunggu TTD" (422). Mengakhiri penugasan Kepala Madrasah mengembalikan surat "Menunggu TTD"-nya ke "Draf". | `docs/adr/0004` |
 | 2026-12-28 | Kehadiran / Keterlambatan | `jam_mulai` dibaca dalam zona waktu `MADRASAH_TIMEZONE` (bawaan `Asia/Jakarta`), satu nilai untuk semua madrasah. | Jam server UTC, sehingga status "Tepat Waktu"/"Terlambat" salah. |
 | 2026-12-28 | Kehadiran / Input Admin | Kolom `alasan_input_admin` pada `sesi_tatap_muka`; alasan wajib bila Admin menginput atas nama guru. | SRS Bab 10 poin 30. |
+| 2026-12-29 | Kehadiran / Guru Pengganti | Akses presensi ditentukan `tugas_utama` "Guru", bukan kepemilikan jadwal; endpoint sesi dan batch dibatasi per madrasah. | SRS Bab 10 poin 13. |
 
 ---
 
