@@ -10,8 +10,9 @@ use App\Services\PegawaiAccessService;
  * ProfilMadrasahPolicy
  *
  * Kebijakan otorisasi terpusat untuk profil madrasah.
- * Hak akses sesuai SRS Bab 12 — Matriks Hak Akses:
- * - Admin Madrasah / Kepala Madrasah: Update profil madrasah
+ * Hak akses sesuai docs/adr/0005-admin-ubah-profil-pimpinan-view-approve.md:
+ * - Admin Madrasah: Update profil madrasah
+ * - Kepala Madrasah: View-only (approval terpusat di /persetujuan)
  */
 class ProfilMadrasahPolicy
 {
@@ -22,6 +23,6 @@ class ProfilMadrasahPolicy
      */
     public function update(Pegawai $user): bool
     {
-        return $this->accessService->isAdminOrKamad($user);
+        return $this->accessService->isAdminMadrasah($user);
     }
 }

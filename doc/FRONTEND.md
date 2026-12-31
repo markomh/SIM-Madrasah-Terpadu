@@ -525,7 +525,8 @@ Satu-satunya cara menulis `AbsensiSiswa` adalah lewat `SesiTatapMukaService.cata
 | `/akademik/nilai` *(baru)* | **Akses berbasis relasi, bukan label peran** (lihat Bab 12 SRS induk "Rangkap Jabatan"): siapa pun dengan `isPengajar(currentUser, id_rombel, id_mapel, semester)` bernilai benar bisa **input** nilai untuk kombinasi itu — termasuk pegawai yang kebetulan juga Wali Kelas rombel lain atau rombel yang sama. Siapa pun dengan `isWaliKelas(currentUser, id_rombel)` benar melihat **rekap lengkap lintas-mapel** rombel itu (read-only untuk mapel yang bukan diajarnya sendiri). Satu akun bisa punya kedua hak sekaligus di rombel yang sama | Guru Mapel (jabatan pokok), + status turunan Wali Kelas jika relevan |
 | `/kepegawaian/pegawai` *(pindah dari `/guru-tendik/pegawai`)* | Daftar Guru & Tendik — form kini menyertakan alamat berjenjang dan `mapel_sertifikasi` | Admin |
 | `/kepegawaian/izin` *(pindah dari `/guru-tendik/izin`)* | Catat Izin Guru (H-1 / Mendesak-Darurat), lihat riwayat izin per guru | Admin, Kepala Madrasah |
-| `/kepegawaian/kedisiplinan` *(pindah dari `/guru-tendik/kedisiplinan`)* | Rekap Kehadiran Guru, Realisasi JTM, Flag "Digantikan Mendadak" berulang, draf Surat Teguran | Kepala Madrasah |
+| `/kepegawaian/kedisiplinan` *(pindah dari `/guru-tendik/kedisiplinan`)* | Rekap Kehadiran Guru, Realisasi JTM, Flag "Digantikan Mendadak" berulang, draf Surat Teguran | Kepala Madrasah, Admin Madrasah |
+| `/pengaturan/kedisiplinan` *(baru)* | Konfigurasi ambang toleransi keterlambatan (menit), minimum realisasi JTM (%), dan batas flag digantikan mendadak per madrasah | Admin Madrasah, Kepala Madrasah |
 | `/ekstrakurikuler` *(baru)* | Daftar ekstrakurikuler, CRUD keanggotaan siswa, presensi kegiatan — dibatasi Pembina hanya untuk ekstrakurikuler yang dibinanya | Pembina Ekstrakurikuler, Admin |
 | `/bk` *(baru)* | Catatan bimbingan konseling per siswa. **Entri "Rahasia" tidak boleh dirender ke DOM untuk peran selain Guru BK penulis & Kepala Madrasah** — bukan cuma disembunyikan via CSS, filter dilakukan di service sebelum data sampai ke komponen | Guru BK, Kepala Madrasah (view) |
 | `/persetujuan` | Kotak Masuk Persetujuan (semua pengajuan menunggu) | Kepala Madrasah |
@@ -641,6 +642,7 @@ Sebelum agen melanjutkan ke modul berikutnya, pastikan:
 | 2026-12-23 | Kesiswaan / Mutasi | Tipe `RiwayatMutasi` dan sumber nama disesuaikan dengan ADR 0002. | `docs/adr/0002-pengajuan-mutasi-masuk-terpisah-dari-siswa.md` |
 | 2026-12-28 | Kehadiran / Input Admin | `alasan_input_admin`, parameter `inputAdmin`, dan `diinput_admin`; Admin Madrasah mendapat form presensi untuk semua rombel. | SRS Bab 10 poin 30. |
 | 2026-12-29 | Kehadiran / Guru Pengganti | Menu dan form presensi terbuka untuk semua Guru, tanpa syarat punya jadwal. | SRS Bab 10 poin 13. |
+| 2026-12-31 | Pengaturan / Ambang Kedisiplinan | Tambah halaman `/pengaturan/kedisiplinan` (Admin & Kepala Madrasah) dengan tautan dari `/kepegawaian/kedisiplinan`; `PengaturanService` diselaraskan ke `snake_case` + `ambang_realisasi_jtm_persen`, dan tabel kedisiplinan menampilkan alasan flag spesifik (`flag_realisasi_rendah` / `flag_digantikan_mendadak`). | SRS Bab 10 poin 15 & isu 08. |
 
 ---
 

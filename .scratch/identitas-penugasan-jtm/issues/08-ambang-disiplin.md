@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Ambang realisasi (bawaan 80%) dan toleransi tersimpan per madrasah
-- [ ] Rekap memakai nilai yang tersimpan
-- [ ] Hanya Admin Madrasah dan Kepala Madrasah yang dapat mengubah
-- [ ] Layar pengaturan dan kontraknya disinkronkan
+- [x] Ambang realisasi (bawaan 80%) dan toleransi tersimpan per madrasah
+- [x] Rekap memakai nilai yang tersimpan
+- [x] Hanya Admin Madrasah dan Kepala Madrasah yang dapat mengubah
+- [x] Layar pengaturan dan kontraknya disinkronkan

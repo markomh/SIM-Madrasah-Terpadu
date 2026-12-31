@@ -217,7 +217,14 @@ class EnforceApiContract
         }
 
         // 23. Profil Madrasah & Pengaturan
-        if (str_starts_with($path, 'profil-madrasah') || str_starts_with($path, 'pengaturan')) {
+        if (str_starts_with($path, 'pengaturan')) {
+            if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'])) {
+                return $this->accessService->isAdminOrKamad($user);
+            }
+            return true; // Read diperbolehkan untuk semua user aktif
+        }
+
+        if (str_starts_with($path, 'profil-madrasah')) {
             if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'])) {
                 return $this->accessService->isAdminMadrasah($user);
             }

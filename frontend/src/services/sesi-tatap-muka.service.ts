@@ -20,6 +20,8 @@ export type RekapKedisiplinanGuru = {
   totalSesi: number;
   realisasiJtmPersen: number;
   isFlagged: boolean;
+  flag_realisasi_rendah: boolean;
+  flag_digantikan_mendadak: boolean;
 };
 
 /** Diisi hanya bila Admin Madrasah yang menginput (SRS Bab 10 poin 30). */

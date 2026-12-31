@@ -1,12 +1,12 @@
-import type { PengaturanService } from "./pengaturan.service";
+import type { PengaturanKedisiplinan, PengaturanService } from "./pengaturan.service";
 import { apiClient } from "./api-client";
 
 export const pengaturanApi: PengaturanService = {
-  async get(): Promise<{ ambangToleransiTerlambatMenit: number; ambangFlagDigantikanMendadak: number }> {
-    return apiClient.get<{ ambangToleransiTerlambatMenit: number; ambangFlagDigantikanMendadak: number }>("/pengaturan");
+  async get(): Promise<PengaturanKedisiplinan> {
+    return apiClient.get<PengaturanKedisiplinan>("/pengaturan");
   },
 
-  async update(data: { ambangToleransiTerlambatMenit: number; ambangFlagDigantikanMendadak: number }): Promise<void> {
-    await apiClient.put("/pengaturan", data);
+  async update(data: PengaturanKedisiplinan): Promise<PengaturanKedisiplinan> {
+    return apiClient.put<PengaturanKedisiplinan>("/pengaturan", data);
   },
 };

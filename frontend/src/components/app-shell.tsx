@@ -115,6 +115,7 @@ const navigation: NavGroup[] = [
     group: "PENGATURAN",
     items: [
       { href: "/akun", label: "Manajemen Akun", icon: UserCog, visible: (ctx) => isAdminMadrasah(ctx.currentUser?.id_pegawai ?? "", ctx.penugasanList) },
+      { href: "/pengaturan/kedisiplinan", label: "Ambang Disiplin", icon: Shield, visible: (ctx) => isAdminMadrasah(ctx.currentUser?.id_pegawai ?? "", ctx.penugasanList) || isKepalaMadrasah(ctx.currentUser?.id_pegawai ?? "", ctx.penugasanList) },
       { href: "/pengaturan/sistem", label: "Log Sistem", icon: Settings2, visible: (ctx) => isAdminMadrasah(ctx.currentUser?.id_pegawai ?? "", ctx.penugasanList) },
     ],
   },

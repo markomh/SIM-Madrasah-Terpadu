@@ -219,8 +219,8 @@ export default function DashboardPage() {
 
             {/* Secondary Utilities Area (Col-span 4 / ~35%) */}
             <div className="lg:col-span-4 space-y-6">
-              {/* Universal Announcement & Information */}
-              <UniversalAnnouncement />
+                {/* Universal Announcement & Information */}
+                            <UniversalAnnouncement />
             </div>
           </div>
         </>

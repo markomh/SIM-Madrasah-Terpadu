@@ -1,6 +1,7 @@
 import { SesiTatapMuka } from "@/types/kehadiran-guru";
 import { AbsensiSiswa } from "@/types/absensi";
 import { apiClient } from "./api-client";
+import type { RekapKedisiplinanGuru } from "./sesi-tatap-muka.service";
 
 export const sesiTatapMukaApi = {
   getAll: async (): Promise<SesiTatapMuka[]> => {
@@ -63,8 +64,8 @@ export const sesiTatapMukaApi = {
     }>(`/sesi-tatap-muka/rekap-tanggal?tanggal=${tanggal}`);
   },
 
-  getRekapKedisiplinan: async (bulan: string) => {
-    return apiClient.get<any[]>(`/kedisiplinan/rekap?bulan=${bulan}`);
+  getRekapKedisiplinan: async (bulan: string): Promise<RekapKedisiplinanGuru[]> => {
+    return apiClient.get<RekapKedisiplinanGuru[]>(`/kedisiplinan/rekap?bulan=${bulan}`);
   },
 };
 

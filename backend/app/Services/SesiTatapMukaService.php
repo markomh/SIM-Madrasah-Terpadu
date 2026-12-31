@@ -6,6 +6,7 @@ use App\Models\HariLibur;
 use App\Models\IzinGuru;
 use App\Models\JadwalPelajaran;
 use App\Models\Pegawai;
+use App\Models\ProfilMadrasah;
 use App\Models\SesiTatapMuka;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -105,7 +106,8 @@ class SesiTatapMukaService
         $waktuInput = Carbon::now();
         // jam_mulai adalah jam setempat, sedangkan jam server UTC.
         $jamMulai   = Carbon::parse($tanggal . ' ' . $jadwal->jam_mulai, config('app.zona_waktu_madrasah'));
-        $toleransiMenit = 15; // Toleransi keterlambatan
+        $ambang     = $this->ambangKedisiplinan();
+        $toleransiMenit = $ambang['ambang_toleransi_terlambat_menit'];
 
         // Hitung status_kehadiran_guru
         $statusKehadiranGuru = $this->hitungStatusKehadiranGuru(
@@ -223,6 +225,10 @@ class SesiTatapMukaService
         $year = $parsedBulan->year;
         $month = $parsedBulan->month;
 
+        $ambang = $this->ambangKedisiplinan();
+        $ambangRealisasi = $ambang['ambang_realisasi_jtm_persen'];
+        $ambangMendadak = $ambang['ambang_flag_digantikan_mendadak'];
+
         $pegawaiList = Pegawai::with(['penugasanAktif', 'penugasanJabatan', 'jadwalMengajar.rombel.tahunAjaran'])
             ->whereHas('jadwalMengajar')
             ->get();
@@ -271,7 +277,9 @@ class SesiTatapMukaService
 
             $sesiTerpenuhi = $tepatWaktu + $terlambat;
             $realisasiJtmPersen = $totalSesi > 0 ? round(($sesiTerpenuhi / $totalSesi) * 100, 1) : 100.0;
-            $isFlagged = ($totalSesi > 0 && $realisasiJtmPersen < 80.0) || $digantikanMendadak >= 3;
+            $flagRealisasiRendah = $totalSesi > 0 && $realisasiJtmPersen < $ambangRealisasi;
+            $flagDigantikanMendadak = $digantikanMendadak >= $ambangMendadak;
+            $isFlagged = $flagRealisasiRendah || $flagDigantikanMendadak;
 
             $rekap[] = [
                 'id_pegawai'                  => $pegawai->id_pegawai,
@@ -284,10 +292,28 @@ class SesiTatapMukaService
                 'totalSesi'                   => $totalSesi,
                 'realisasiJtmPersen'          => $realisasiJtmPersen,
                 'isFlagged'                   => $isFlagged,
+                'flag_realisasi_rendah'       => $flagRealisasiRendah,
+                'flag_digantikan_mendadak'    => $flagDigantikanMendadak,
             ];
         }
 
         return $rekap;
+    }
+
+    /**
+     * Ambil ambang kedisiplinan milik tenant aktif dengan nilai bawaan SRS Bab 10 poin 15.
+     *
+     * @return array{ambang_toleransi_terlambat_menit: int, ambang_flag_digantikan_mendadak: int, ambang_realisasi_jtm_persen: int}
+     */
+    private function ambangKedisiplinan(): array
+    {
+        $profil = app()->bound('currentTenant') ? ProfilMadrasah::first() : null;
+
+        return [
+            'ambang_toleransi_terlambat_menit' => (int) ($profil?->ambang_toleransi_terlambat_menit ?? 15),
+            'ambang_flag_digantikan_mendadak' => (int) ($profil?->ambang_flag_digantikan_mendadak ?? 3),
+            'ambang_realisasi_jtm_persen' => (int) ($profil?->ambang_realisasi_jtm_persen ?? 80),
+        ];
     }
 
     /**

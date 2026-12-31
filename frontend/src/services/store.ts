@@ -52,8 +52,9 @@ export type DemoStore = {
   sesiTatapMuka: SesiTatapMuka[];
   izinGuru: IzinGuru[];
   pengaturan: {
-    ambangToleransiTerlambatMenit: number;
-    ambangFlagDigantikanMendadak: number;
+    ambang_toleransi_terlambat_menit: number;
+    ambang_flag_digantikan_mendadak: number;
+    ambang_realisasi_jtm_persen: number;
   };
   ekstrakurikuler: Ekstrakurikuler[];
   keanggotaanEkstra: KeanggotaanEkstra[];
@@ -504,8 +505,9 @@ function buildSeed(): DemoStore {
   ];
 
   const pengaturan = {
-    ambangToleransiTerlambatMenit: 15,
-    ambangFlagDigantikanMendadak: 3,
+    ambang_toleransi_terlambat_menit: 15,
+    ambang_flag_digantikan_mendadak: 3,
+    ambang_realisasi_jtm_persen: 80,
   };
 
   const izinGuru: IzinGuru[] = [
@@ -841,6 +843,26 @@ export function loadStore(): DemoStore {
           ...seed.nilaiSiswa.filter((s) => !parsedNilaiIds.has(s.id_nilai)),
         ];
 
+        const rawPengaturan = parsed.pengaturan || {};
+        const pengaturan: DemoStore["pengaturan"] = {
+          ambang_toleransi_terlambat_menit:
+            typeof rawPengaturan.ambang_toleransi_terlambat_menit === "number"
+              ? rawPengaturan.ambang_toleransi_terlambat_menit
+              : typeof rawPengaturan.ambangToleransiTerlambatMenit === "number"
+                ? rawPengaturan.ambangToleransiTerlambatMenit
+                : seed.pengaturan.ambang_toleransi_terlambat_menit,
+          ambang_flag_digantikan_mendadak:
+            typeof rawPengaturan.ambang_flag_digantikan_mendadak === "number"
+              ? rawPengaturan.ambang_flag_digantikan_mendadak
+              : typeof rawPengaturan.ambangFlagDigantikanMendadak === "number"
+                ? rawPengaturan.ambangFlagDigantikanMendadak
+                : seed.pengaturan.ambang_flag_digantikan_mendadak,
+          ambang_realisasi_jtm_persen:
+            typeof rawPengaturan.ambang_realisasi_jtm_persen === "number"
+              ? rawPengaturan.ambang_realisasi_jtm_persen
+              : seed.pengaturan.ambang_realisasi_jtm_persen,
+        };
+
         const store: DemoStore = {
           ...seed,
           ...parsed,
@@ -855,6 +877,7 @@ export function loadStore(): DemoStore {
           komponenNilai: mergedKomponen,
           nilaiSiswa: mergedNilai,
           plottingBk: parsed.plottingBk || seed.plottingBk,
+          pengaturan,
         };
         memoryStore = store;
         return store;

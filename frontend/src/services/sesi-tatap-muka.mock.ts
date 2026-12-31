@@ -93,7 +93,7 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
           const waktuInput = new Date(sesi.waktu_input);
           const selisihMenit = (waktuInput.getTime() - waktuSeharusnya.getTime()) / 60000;
         
-          if (selisihMenit > store.pengaturan.ambangToleransiTerlambatMenit) {
+          if (selisihMenit > store.pengaturan.ambang_toleransi_terlambat_menit) {
             sesi.status_kehadiran_guru = "Terlambat";
           } else {
             sesi.status_kehadiran_guru = "Tepat Waktu";
@@ -244,11 +244,16 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
 
       const sesiTerpenuhi = tepatWaktu + terlambat;
       
-      const realisasiJtmPersen = sesiBulanIni.length > 0
-        ? Math.round((sesiTerpenuhi / sesiBulanIni.length) * 100)
+      const totalSesi = sesiBulanIni.length;
+      const realisasiJtmPersen = totalSesi > 0
+        ? Math.round((sesiTerpenuhi / totalSesi) * 100)
         : 0;
 
-      const isFlagged = digantikanMendadakBulanIni >= store.pengaturan.ambangFlagDigantikanMendadak;
+      const flag_realisasi_rendah =
+        totalSesi > 0 && realisasiJtmPersen < store.pengaturan.ambang_realisasi_jtm_persen;
+      const flag_digantikan_mendadak =
+        digantikanMendadakBulanIni >= store.pengaturan.ambang_flag_digantikan_mendadak;
+      const isFlagged = flag_realisasi_rendah || flag_digantikan_mendadak;
 
       return {
         id_pegawai: guru.id_pegawai,
@@ -257,9 +262,11 @@ export const sesiTatapMukaMock: SesiTatapMukaService = {
         terlambat,
         digantikanTerjadwal,
         digantikanMendadakBulanIni,
-        totalSesi: sesiBulanIni.length,
+        totalSesi,
         realisasiJtmPersen,
         isFlagged,
+        flag_realisasi_rendah,
+        flag_digantikan_mendadak,
       };
     });
   }

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { Settings2 } from "lucide-react";
 import { isAdminMadrasah, isKepalaMadrasah, isOperatorKesiswaan, isPembinaBk, isWaliKelas, isPembinaEkstrakurikuler, isPengajar } from "@/lib/access";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
@@ -13,6 +15,7 @@ import {
   StatusBadge,
   LoadingBlock,
 } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { useToast } from "@/components/toast-context";
 import { services } from "@/services";
@@ -111,6 +114,13 @@ export default function KedisiplinanPage() {
       <PageHeader
         title="Kedisiplinan & JTM Guru"
         description="Rekapitulasi kehadiran, keterlambatan, penggantian kelas, dan JTM."
+        action={
+          <Link href="/pengaturan/kedisiplinan">
+            <Button variant="secondary" iconLeft={<Settings2 className="h-4 w-4" />}>
+              Pengaturan Ambang
+            </Button>
+          </Link>
+        }
       />
 
       <div className="mb-4 flex items-center gap-3">
@@ -133,12 +143,24 @@ export default function KedisiplinanPage() {
             {
               key: "nama",
               header: "Nama Guru",
-              render: (row) => (
-                <div className="flex flex-col">
-                  <span className="font-semibold">{row.nama}</span>
-                  {row.isFlagged && <span className="text-xs text-danger font-semibold flex items-center gap-1 mt-1"><span className="w-2 h-2 rounded-full bg-danger"></span> Indikasi Indisipliner: Sering Digantikan Mendadak</span>}
-                </div>
-              )
+              render: (row) => {
+                const alasan: string[] = [];
+                if (row.flag_realisasi_rendah) alasan.push("Realisasi JTM di bawah ambang");
+                if (row.flag_digantikan_mendadak) alasan.push("Sering digantikan mendadak");
+                const labelFlag =
+                  alasan.length > 0 ? alasan.join(" & ") : "Perlu tinjauan kedisiplinan";
+
+                return (
+                  <div className="flex flex-col">
+                    <span className="font-semibold">{row.nama}</span>
+                    {row.isFlagged && (
+                      <span className="text-xs text-danger font-semibold flex items-center gap-1 mt-1">
+                        <span className="w-2 h-2 rounded-full bg-danger"></span> Indikasi Indisipliner: {labelFlag}
+                      </span>
+                    )}
+                  </div>
+                );
+              }
             },
             {
               key: "tepat",

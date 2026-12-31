@@ -62,7 +62,7 @@ class ProfilMadrasahTest extends TestCase
             ->assertJsonPath('data.kode_instansi', 'MTSTEST');
     }
 
-    public function test_can_update_profil_madrasah_as_kamad()
+    public function test_cannot_update_profil_madrasah_as_kamad()
     {
         $payload = [
             'nama_madrasah' => 'MTs Updated',
@@ -71,10 +71,9 @@ class ProfilMadrasahTest extends TestCase
 
         $response = $this->actingAs($this->kamad, 'sanctum')->putJson('/api/v1/profil-madrasah', $payload);
 
-        $response->assertStatus(200)
-            ->assertJsonPath('data.nama_madrasah', 'MTs Updated');
+        $response->assertStatus(403);
 
-        $this->assertDatabaseHas('profil_madrasah', [
+        $this->assertDatabaseMissing('profil_madrasah', [
             'id_madrasah' => $this->madrasah->id_madrasah,
             'nama_madrasah' => 'MTs Updated',
         ]);

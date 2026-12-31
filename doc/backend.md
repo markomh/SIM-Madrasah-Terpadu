@@ -363,6 +363,7 @@ Dipetakan langsung dari service Tahap 1 (`FRONTEND.md` Bab 4-5) — setiap metho
 | Wawasan/AI | — | `GET /wawasan/siswa-berisiko`, `GET /wawasan/rekomendasi-jadwal` (data placeholder, lihat Bab 1) |
 | Wilayah | `WilayahService` | `GET /wilayah/provinsi`, `.../kabupaten?id_provinsi=`, dst. |
 | Penugasan Jabatan | — (baru, tidak ada di Tahap 1 karena mock) | `GET/POST /penugasan-jabatan`, `POST /penugasan-jabatan/{id}/akhiri` |
+| Pengaturan Kedisiplinan | `PengaturanController` | `GET/PUT /pengaturan` (snake_case: `ambang_toleransi_terlambat_menit` 0–120 bawaan 15, `ambang_flag_digantikan_mendadak` 1–30 bawaan 3, `ambang_realisasi_jtm_persen` 0–100 bawaan 80; `PUT` Admin/Kepala Madrasah — perluasan ADR 0005 ditunda sementara — auto-buat baris `profil_madrasah` bila belum ada) |
 
 ---
 
@@ -435,6 +436,8 @@ Daftar ini adalah kumpulan aturan yang **berkali-kali diperbaiki lewat audit** d
 | 2026-12-28 | Kehadiran / Keterlambatan | `jam_mulai` dibaca dalam zona waktu `MADRASAH_TIMEZONE` (bawaan `Asia/Jakarta`), satu nilai untuk semua madrasah. | Jam server UTC, sehingga status "Tepat Waktu"/"Terlambat" salah. |
 | 2026-12-28 | Kehadiran / Input Admin | Kolom `alasan_input_admin` pada `sesi_tatap_muka`; alasan wajib bila Admin menginput atas nama guru. | SRS Bab 10 poin 30. |
 | 2026-12-29 | Kehadiran / Guru Pengganti | Akses presensi ditentukan `tugas_utama` "Guru", bukan kepemilikan jadwal; endpoint sesi dan batch dibatasi per madrasah. | SRS Bab 10 poin 13. |
+| 2026-12-31 | Pengaturan / Ambang Kedisiplinan | Kontrak `GET/PUT /pengaturan` diselaraskan ke `snake_case`, ditambah kolom `profil_madrasah.ambang_realisasi_jtm_persen` (bawaan 80), `PUT` dibuka untuk Admin & Kepala Madrasah (dipisah dari `ProfilMadrasahPolicy::update`) dengan auto-create `profil_madrasah`, `SesiTatapMukaService` membaca ambang tersimpan, dan rekap menambahkan `flag_realisasi_rendah` serta `flag_digantikan_mendadak`. | SRS Bab 10 poin 15 & isu 08. |
+| 2026-12-31 | Profil Madrasah / Otorisasi | `ProfilMadrasahPolicy::update` dibatasi ke Admin Madrasah saja (selaras dengan `EnforceApiContract`); Kepala Madrasah *view-only* dan approval terpusat di `/persetujuan`. Perluasan ke `/pengaturan` ditunda sementara. | `docs/adr/0005-admin-ubah-profil-pimpinan-view-approve.md` |
 
 ---
 
